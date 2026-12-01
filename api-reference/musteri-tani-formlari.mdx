@@ -273,23 +273,6 @@ curl 'https://api.sarraf.pro/v1/customers/verifications/theme' \
 
 Tema tanımlı değilse `theme: null` döner; bu durumda kendi varsayılan görünümünüzü kullanın. Renkler `#rrggbb`, görsel adresleri yalnız `https` biçimindedir.
 
-## `GET /v1/customers/verifications/settings` — sipariş uyumu ayarı
-
-Panelde açılan e-ticaret sipariş uyumunun limitlerini döner: `enabled`, `kycLimit`, `approvalLimit`. Firma özelliği açmadıysa `enabled: false` döner; entegrasyonunuz kendi eşikleriyle çalışmaya devam eder.
-
-## `POST /v1/customers/order-approvals` — sipariş ek onayı
-
-`approvalLimit` ve üzerindeki siparişi uyum biriminin onayına bildirir ve güncel kararı (`pending`, `approved`, `rejected`, `cancelled`) döner. Tekrarı güvenlidir. Sipariş tutarı artarsa verilmiş karar geçersiz olur ve kayıt yeniden onay bekler. Sipariş iptalinde aynı referansı `cancelled: true` ile gönderin.
-
-```bash
-curl -X POST 'https://api.sarraf.pro/v1/customers/order-approvals' \
-  -u 'apiUserId:secretKey' \
-  -H 'Content-Type: application/json' \
-  -d '{"data": {"externalSource": "ikas", "externalRef": "ikas:magaza:1002", "orderNumber": "1002", "orderAmount": 520000, "cumulativeAmount": 520000}}'
-```
-
-Durumu ayrıca `GET /v1/customers/order-approvals?externalSource=…&externalRef=…` ile okuyabilirsiniz. `decisionNote` uyum biriminin iç notudur; müşteriye göstermeyin.
-
 ## `PUT /v1/customers/verifications/{id}/identity-documents/{side}` — kimlik görseli yükleme
 
 Kimlik veya pasaport görselini doğrudan müşteri tanı formuna bağlar. Bu uçta JSON ve `data` zarfı kullanmayın. Dosyayı ham istek gövdesi olarak gönderin.
