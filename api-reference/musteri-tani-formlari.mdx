@@ -52,6 +52,10 @@ Temel alan kuralları [hızlı cari ekleme](/api-reference/musteriler) ile aynı
 | `onlyInvoice` | boolean | Formu yalnız fatura kaydı olarak açar |
 | `customerRelation` | object | Yalnız `idType=company` — temsilci/ortak/gerçek faydalanıcı |
 | `companyDocuments` | object | Yalnız `idType=company` — `taxDoc`, `activeDoc`, `registryDoc`, `signDoc` |
+| `externalSource` | string | Formu açan dış sistem (ör. `ikas`); küçük harfe çevrilir, en fazla 32 karakter (`a-z`, `0-9`, `.`, `_`, `-`) |
+| `externalRef` | string | Dış sistemdeki referans (ör. `ikas:<mağaza>:<sipariş>`); 1–200 karakter, `externalSource` ile birlikte gönderilir |
+
+Aynı `idNo` için `409 CONFLICT` aldığınızda yeni form açmak yerine `details[0].existingId` ile bekleyen formu aşağıdaki `PATCH /v1/customers/verifications/{id}` ucuyla güncelleyebilirsiniz.
 
 <Note>
   Kurumsal belgeler Accord akışıyla aynı doğrulamadan geçer: PDF/JPEG/PNG, belge başına en fazla 2 MiB, dosya uzantısı ve içerik imzası MIME türüyle eşleşmeli. İçerik güvenli geçici depoya yazılır ve panel onayında kimlik servisine taşınır. Bu forma ait kimlik veya pasaport görsellerini aşağıdaki forma bağlı yükleme ucuyla gönderin.
@@ -81,7 +85,10 @@ Ortak parametreler için [Genel Bakış](/api-reference/genel-bakis).
 | `idCardType` | string | `idCard`, `passport`, `dlCard`, `other` (legacy kapsamalı) |
 | `isApproval` | boolean | Form onay durumu |
 | `isSigned` | boolean | İmza durumu |
-| `isDeleted` | boolean | Verilmezse yalnız **silinmemiş** formlar döner |
+| `isDeleted` | boolean | Verilmezse yalnız **silinmemiş** formlar döner (reddedilen formlar da silinmiş sayılır) |
+| `isRejected` | boolean | `true` ise yalnız uyum biriminin reddettiği formlar döner |
+| `externalSource` | string | Kaynak sistem tam eşleşmesi (ör. `ikas`) |
+| `externalRef` | string | Kaynak referans tam eşleşmesi; `isDeleted`/`isRejected` verilmezse kapalı formlar da döner |
 | `masakStatus` | integer | `0` sorgulanmadı, `1` sorun yok, `2` sorunlu |
 | `startDate` / `endDate` | date-time | `createdAt` aralığı |
 | `updatedSince` | date-time | Artımlı senkronizasyon |
@@ -91,7 +98,23 @@ Sıralama whitelist'i: `createdAt`, `updatedAt`, `nameSurname`. Varsayılan `cre
 
 ### Cevap alanları (liste öğesi)
 
-`id`, `idNo`, `idType`, `idCardType`, `nameSurname`, `phone`, `email`, `nationality`, `countries`, `states`, `cities`, `masakStatus`, `isApproval`, `isSigned`, `onlyInvoice`, `contractVersion`, `createdAt`, `updatedAt`
+`id`, `status`, `idNo`, `idType`, `idCardType`, `nameSurname`, `phone`, `email`, `nationality`, `countries`, `states`, `cities`, `masakStatus`, `isApproval`, `isSigned`, `isDeleted`, `isRejected`, `rejectReason`, `rejectedAt`, `deletedAt`, `onlyInvoice`, `contractVersion`, `externalSource`, `externalRef`, `createdAt`, `updatedAt`
+
+### Form durumu — `status`
+
+Liste, detay, oluşturma, güncelleme ve iptal cevaplarında hesaplanmış `status` alanı döner:
+
+| `status` | Anlamı |
+|---|---|
+| `pending` | Onay bekliyor, imzalı PDF yok |
+| `signed` | İmzalı PDF yüklendi, panel onayı bekleniyor |
+| `approved` | Panelde onaylandı |
+| `rejected` | Uyum birimi panelde gerekçeyle reddetti; form kapandı (`isDeleted: true`, `isRejected: true`) |
+| `deleted` | Form panelde silindi veya API ile iptal edildi |
+
+<Warning>
+  `rejectReason` uyum biriminin iç notudur. Entegrasyonunuzda müşteriye göstermeyin; müşteriye yalnız belgelerin yeniden istendiğini bildirin.
+</Warning>
 
 ### Cevap — `200`
 
@@ -137,6 +160,9 @@ Liste alanlarına ek olarak:
 | `requirementsSnapshot` | Formun doldurulduğu andaki zorunluluk ayarlarının anlık görüntüsü |
 | `signedDocument` | İmzalı PDF'nin metası — `id`, `fileName`, `mimeType`, `size`, `sha256`, `uploadedAt`; içerik dönmez |
 | `isDeleted` | Formun silinme durumu (detayda görünür) |
+| `deleteSource` | Formu kapatan kanal: `panel` veya `api` |
+
+Detay ucu silinmiş, iptal edilmiş ve reddedilmiş formları da döner; durumu `status` alanından okuyun.
 
 <Warning>
   Form görselleri ve belge içerikleri (`frontImage`, `signatureImage`, `addressDoc` vb.), SMS kodları ve onay kilidi gibi iç alanlar hiçbir uçta dönmez.
@@ -182,6 +208,87 @@ curl 'https://api.sarraf.pro/v1/customers/verifications/6aa1c2f0da99cd3fa911edc7
   }
 }
 ```
+
+## `PATCH /v1/customers/verifications/{id}` — bekleyen formu güncelleme
+
+Onay bekleyen, imzalı PDF yüklenmemiş ve panelde onaylanmakta olmayan formun alanlarını günceller. Yalnız gönderdiğiniz alanlar değişir; değer aynıysa kayıt yazılmaz ve `200` döner.
+
+```bash
+curl -X PATCH 'https://api.sarraf.pro/v1/customers/verifications/6aa1c2f0da99cd3fa911edc7' \
+  -u 'apiUserId:secretKey' \
+  -H 'Content-Type: application/json' \
+  -d '{"data": {"phone": "5007654321", "address": "YENİ MAH. NO:5", "externalSource": "ikas", "externalRef": "ikas:magaza:1002"}}'
+```
+
+Alan kuralları oluşturma ile aynıdır. `idNo`, `idType` ve `companyDocuments` oluşturulduktan sonra değiştirilemez (`400`, `rule: immutable`). `idCardType` pasaport yapılırsa forma yüklenmiş arka yüz görseli kaldırılır.
+
+<Note>
+  Güncelleme form sürümünü değiştirir. Daha önce aldığınız PDF `ETag` değeri geçersiz olur; imzalatmadan önce PDF'yi yeniden indirin.
+</Note>
+
+## `DELETE /v1/customers/verifications/{id}` — bekleyen formu iptal etme
+
+Onay bekleyen ve imzalı PDF yüklenmemiş formu iptal eder (ör. dış sistemde sipariş iptal edildiğinde). Kayıt yumuşak silinir (`isDeleted: true`, `deleteSource: "api"`) ve forma yüklenen geçici kimlik/belge dosyaları temizlenir. Gövde gönderilmez. Aynı istek tekrarlanırsa `200` ile güncel kayıt döner.
+
+```bash
+curl -X DELETE 'https://api.sarraf.pro/v1/customers/verifications/6aa1c2f0da99cd3fa911edc7' \
+  -u 'apiUserId:secretKey'
+```
+
+İmzalı PDF yüklenmiş form API ile iptal edilmez; imzalı belge uyum incelemesi için saklanır ve panelden yönetilir.
+
+### Güncelleme ve iptal hataları
+
+| HTTP | `error.code` | Açıklama |
+|---|---|---|
+| `400` | `VALIDATION_FAILED` | Geçersiz kimlik, salt okunur / değiştirilemez / bilinmeyen alan |
+| `404` | `RESOURCE_NOT_FOUND` | Form bulunamadı veya başka şirkete ait |
+| `409` | `MTF_REJECTED` | Form uyum birimi tarafından reddedildi |
+| `409` | `MTF_DELETED` | Form iptal edildi veya silindi |
+| `409` | `MTF_FINALIZED` / `MTF_SIGNED` | Form onaylandı veya imzalı PDF yüklendi |
+| `409` | `MTF_APPROVAL_IN_PROGRESS` | Form şu anda panelde onaylanıyor; onay bitince tekrar deneyin |
+| `409` | `MTF_CHANGED` | Form eşzamanlı değişti; güncel kaydı okuyup tekrar deneyin |
+
+## `GET /v1/customers/verifications/theme` — form teması
+
+Panelde tanımlanan müşteri tanı formu sayfası temasını döner. Müşteriye gösterdiğiniz sayfa ve e-postalarda aynı renk, yazı tipi ve logoyu kullanabilirsiniz. Alan adları ve iç ayarlar dönmez.
+
+```bash
+curl 'https://api.sarraf.pro/v1/customers/verifications/theme' \
+  -u 'apiUserId:secretKey'
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "theme": { "primary": "#0f4c81", "accent": "#d4a017", "font": "inter", "radius": "default", "logo": "https://...", "brandName": "Örnek Kuyumculuk", "poweredBy": true },
+    "company": { "title": "ÖRNEK KUYUMCULUK A.Ş.", "formTitle": "Müşteri Tanı Formu", "logo": "https://..." }
+  },
+  "meta": { "requestId": "...", "timestamp": "..." }
+}
+```
+
+`legalText`, müşteri tanı formunda gösterilen KVKK metnidir (HTML); görünür içeriği yoksa boş döner, bu durumda kendi varsayılan metninizi gösterin. Sayfaya eklemeden önce HTML temizliği yapın.
+
+Tema tanımlı değilse `theme: null` döner; bu durumda kendi varsayılan görünümünüzü kullanın. Renkler `#rrggbb`, görsel adresleri yalnız `https` biçimindedir.
+
+## `GET /v1/customers/verifications/settings` — sipariş uyumu ayarı
+
+Panelde açılan e-ticaret sipariş uyumunun limitlerini döner: `enabled`, `kycLimit`, `approvalLimit`. Firma özelliği açmadıysa `enabled: false` döner; entegrasyonunuz kendi eşikleriyle çalışmaya devam eder.
+
+## `POST /v1/customers/order-approvals` — sipariş ek onayı
+
+`approvalLimit` ve üzerindeki siparişi uyum biriminin onayına bildirir ve güncel kararı (`pending`, `approved`, `rejected`, `cancelled`) döner. Tekrarı güvenlidir. Sipariş tutarı artarsa verilmiş karar geçersiz olur ve kayıt yeniden onay bekler. Sipariş iptalinde aynı referansı `cancelled: true` ile gönderin.
+
+```bash
+curl -X POST 'https://api.sarraf.pro/v1/customers/order-approvals' \
+  -u 'apiUserId:secretKey' \
+  -H 'Content-Type: application/json' \
+  -d '{"data": {"externalSource": "ikas", "externalRef": "ikas:magaza:1002", "orderNumber": "1002", "orderAmount": 520000, "cumulativeAmount": 520000}}'
+```
+
+Durumu ayrıca `GET /v1/customers/order-approvals?externalSource=…&externalRef=…` ile okuyabilirsiniz. `decisionNote` uyum biriminin iç notudur; müşteriye göstermeyin.
 
 ## `PUT /v1/customers/verifications/{id}/identity-documents/{side}` — kimlik görseli yükleme
 
@@ -232,6 +339,7 @@ Aynı tarafa aynı dosyayı tekrar gönderirseniz kayıt değişmez. Farklı bir
 | `400` | `VALIDATION_FAILED` | Geçersiz form kimliği, taraf veya dosya imzası |
 | `404` | `RESOURCE_NOT_FOUND` | Form bulunamadı veya başka şirkete ait |
 | `409` | `MTF_FINALIZED`, `MTF_SIGNED`, `MTF_CHANGED` | Form artık değiştirilemez veya eşzamanlı değişti |
+| `409` | `MTF_APPROVAL_IN_PROGRESS` | Form şu anda panelde onaylanıyor |
 | `413` | `PAYLOAD_TOO_LARGE` | Dosya/toplam görsel sınırı aşıldı |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | JPEG/PNG dışında içerik gönderildi |
 
@@ -257,7 +365,7 @@ Content-Disposition: inline; filename="MUSTERI-TANI-FORMU-6aa1c2f0da99cd3fa911ed
 ETag: "mtf-8e9f..."
 ```
 
-`ETag` değerini PDF ile birlikte saklayın. İmzalı PDF'yi yüklerken bu değeri değiştirmeden `If-Match` başlığında gönderin. Form veya kimlik görselleri PDF alındıktan sonra değişirse eski sürüm kabul edilmez.
+`ETag` değerini PDF ile birlikte saklayın. İmzalı PDF'yi yüklerken bu değeri değiştirmeden `If-Match` başlığında gönderin. Form, kimlik görselleri veya PDF görünümünü etkileyen yazdırma ayarları (başlık, logo, yasal metin, zorunlu alanlar) PDF alındıktan sonra değişirse eski sürüm kabul edilmez.
 
 ### Hatalar
 
@@ -319,6 +427,7 @@ Form henüz onay bekliyorsa yüklenen imzalı belge de panel onayı tamamlanana 
 |---|---|---|
 | `404` | `RESOURCE_NOT_FOUND` | Form bulunamadı |
 | `409` | `MTF_ALREADY_SIGNED`, `MTF_CHANGED` | Farklı imzalı belge zaten var veya form eşzamanlı değişti |
+| `409` | `MTF_APPROVAL_IN_PROGRESS` | Form şu anda panelde onaylanıyor |
 | `412` | `MTF_VERSION_MISMATCH` | `If-Match`, güncel form sürümüyle eşleşmiyor; PDF'yi yeniden alın |
 | `413` | `PAYLOAD_TOO_LARGE` | PDF 32 MiB sınırını aşıyor |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | İstek `application/pdf` değil |
@@ -344,7 +453,7 @@ curl 'https://api.sarraf.pro/v1/customers/verifications/6aa1c2f0da99cd3fa911edc7
 
 ### Cevap — `200`
 
-Başarılı cevap JSON değil, doğrudan `application/pdf` dosyasıdır. `download=true` gönderildiğinde `Content-Disposition: attachment`; aksi durumda `inline` döner.
+Başarılı cevap JSON değil, doğrudan `application/pdf` dosyasıdır. `download=true` gönderildiğinde `Content-Disposition: attachment`; aksi durumda `inline` döner. Depodan gelen dosya, yüklemede kaydedilen SHA-256 özetiyle (`signedDocument.sha256`) eşleşmezse döndürülmez (`424`).
 
 ### Hatalar
 

@@ -654,7 +654,7 @@
 			"get": {
 				"operationId": "listComplianceVerifications",
 				"summary": "Müşteri tanı formu listesi (KYC/Accord)",
-				"description": "Şirkete ait müşteri tanı formu kayıtlarını sayfalı, filtreli ve sıralı listeler. Silinmiş formlar varsayılan olarak dönmez; isDeleted=true ile sorgulanabilir. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
+				"description": "Şirkete ait müşteri tanı formu kayıtlarını sayfalı, filtreli ve sıralı listeler. Silinmiş, iptal edilmiş veya reddedilmiş formlar varsayılan olarak dönmez; isDeleted=true veya isRejected=true ile sorgulanabilir. externalRef filtresi verildiğinde (isDeleted/isRejected verilmemişse) kapalı formlar da döner; her kaydın status alanı durumu gösterir. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -750,9 +750,37 @@
 						"name": "isDeleted",
 						"in": "query",
 						"required": false,
-						"description": "Silinme durumu. Verilmezse yalnız silinmemiş kayıtlar döner.",
+						"description": "Silinme durumu (reddedilen formlar da silinmiş sayılır). Verilmezse yalnız silinmemiş kayıtlar döner.",
 						"schema": {
 							"type": "boolean"
+						}
+					},
+					{
+						"name": "isRejected",
+						"in": "query",
+						"required": false,
+						"description": "Uyum birimi ret durumu. true verildiğinde yalnız reddedilen (kapalı) formlar döner.",
+						"schema": {
+							"type": "boolean"
+						}
+					},
+					{
+						"name": "externalSource",
+						"in": "query",
+						"required": false,
+						"description": "Kaynak sistem tam eşleşmesi (ör. ikas).",
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "externalRef",
+						"in": "query",
+						"required": false,
+						"description": "Kaynak sistem referansı tam eşleşmesi.",
+						"schema": {
+							"type": "string",
+							"maxLength": 200
 						}
 					},
 					{
@@ -830,7 +858,7 @@
 			"post": {
 				"operationId": "createCustomerVerification",
 				"summary": "Müşteri tanı formu oluşturma",
-				"description": "Müşteri tanı (KYC) formatında yeni kayıt oluşturur: onay bekleyen bir form yazılır (isApproval daima false doğar; API doğrudan onaylı müşteri yaratmaz; onay panel akışında tamamlanır). Aynı idNo ile onay bekleyen form varsa 409 CONFLICT döner ve details içinde existingId verilir. Salt okunur alanlar (isApproval, masakStatus, companiesId vb.) gönderilirse 400 döner. idType=company iken companyDocuments (taxDoc, activeDoc, registryDoc, signDoc) kabul edilir: Accord ile aynı doğrulama (PDF/JPEG/PNG, belge başına en fazla 2 MiB, uzantı ve dosya imzası kontrolü) uygulanır, içerik güvenli geçici depoya yazılır ve panel onayında kimlik servisine taşınır. Bu forma ait kimlik/pasaport görselleri PUT /v1/customers/verifications/{id}/identity-documents/{side} ile yüklenir.",
+				"description": "Müşteri tanı (KYC) formatında yeni kayıt oluşturur: onay bekleyen bir form yazılır (isApproval daima false doğar; API doğrudan onaylı müşteri yaratmaz; onay panel akışında tamamlanır). Aynı idNo ile onay bekleyen form varsa 409 CONFLICT döner ve details içinde existingId verilir. Salt okunur alanlar (isApproval, masakStatus, companiesId vb.) gönderilirse 400 döner. idType=company iken companyDocuments (taxDoc, activeDoc, registryDoc, signDoc) kabul edilir: Accord ile aynı doğrulama (PDF/JPEG/PNG, belge başına en fazla 2 MiB, uzantı ve dosya imzası kontrolü) uygulanır, içerik güvenli geçici depoya yazılır ve panel onayında kimlik servisine taşınır. Bu forma ait kimlik/pasaport görselleri PUT /v1/customers/verifications/{id}/identity-documents/{side} ile yüklenir. externalSource gönderilen formlarda MASAK sorgusu oluşturma anında yapılır (masakStatus).",
 				"tags": ["Customers"],
 				"requestBody": {
 					"required": true,
@@ -870,6 +898,230 @@
 					},
 					"409": {
 						"description": "Aynı idNo ile onay bekleyen form zaten var (details[0].existingId mevcut kaydı gösterir).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						}
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalError"
+					}
+				}
+			}
+		},
+		"/v1/customers/verifications/theme": {
+			"get": {
+				"operationId": "getVerificationTheme",
+				"summary": "Müşteri tanı formu teması",
+				"description": "Firmanın müşteri tanı formu sayfası temasını (renk, yazı tipi, logo) ve firma unvanını döner. Dış entegrasyonlar müşteriye gösterdikleri sayfa ve e-postalarda aynı görünümü kullanabilir. Alan adları ve iç ayarlar dönmez.",
+				"tags": ["Customers"],
+				"responses": {
+					"200": {
+						"description": "Tema bilgisi.",
+						"headers": {
+							"x-request-id": {
+								"description": "İstek kimliği; yanıt gövdesindeki meta.requestId ile aynıdır.",
+								"schema": {
+									"type": "string",
+									"format": "uuid"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VerificationThemeResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalError"
+					}
+				}
+			}
+		},
+		"/v1/customers/verifications/settings": {
+			"get": {
+				"operationId": "getOrderComplianceSettings",
+				"summary": "Sipariş uyumu ayarı",
+				"description": "Panelde tanımlanan e-ticaret sipariş uyumu limitlerini döner.",
+				"tags": ["Customers"],
+				"responses": {
+					"200": {
+						"description": "Ayar.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": {
+											"type": "boolean",
+											"enum": [true]
+										},
+										"data": {
+											"$ref": "#/components/schemas/OrderComplianceSettings"
+										},
+										"meta": {
+											"$ref": "#/components/schemas/MetaBase"
+										}
+									},
+									"required": ["success", "data", "meta"]
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalError"
+					}
+				}
+			}
+		},
+		"/v1/customers/order-approvals": {
+			"get": {
+				"operationId": "getOrderApproval",
+				"summary": "Sipariş ek onay durumu",
+				"description": "Dış referansa ait ek uyum onayı kaydını döner.",
+				"tags": ["Customers"],
+				"parameters": [
+					{
+						"name": "externalSource",
+						"in": "query",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "externalRef",
+						"in": "query",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"maxLength": 200
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Kayıt.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": {
+											"type": "boolean",
+											"enum": [true]
+										},
+										"data": {
+											"$ref": "#/components/schemas/OrderApproval"
+										},
+										"meta": {
+											"$ref": "#/components/schemas/MetaBase"
+										}
+									},
+									"required": ["success", "data", "meta"]
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationFailed"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFound"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalError"
+					}
+				}
+			},
+			"post": {
+				"operationId": "upsertOrderApproval",
+				"summary": "Sipariş ek onay kaydını bildir",
+				"description": "Sipariş için ek onay kaydı oluşturur veya günceller ve güncel kararı döner; tekrarı güvenlidir. Verilmiş karar korunur; sipariş tutarı artarsa kayıt yeniden onay bekler. İptal edilen kayıt yeniden açılmaz.",
+				"tags": ["Customers"],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/OrderApprovalRequest"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Güncel kayıt.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": {
+											"type": "boolean",
+											"enum": [true]
+										},
+										"data": {
+											"$ref": "#/components/schemas/OrderApproval"
+										},
+										"meta": {
+											"$ref": "#/components/schemas/MetaBase"
+										}
+									},
+									"required": ["success", "data", "meta"]
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "Kayıt oluşturuldu.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"success": {
+											"type": "boolean",
+											"enum": [true]
+										},
+										"data": {
+											"$ref": "#/components/schemas/OrderApproval"
+										},
+										"meta": {
+											"$ref": "#/components/schemas/MetaBase"
+										}
+									},
+									"required": ["success", "data", "meta"]
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationFailed"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFound"
+					},
+					"409": {
+						"description": "Kayıt eşzamanlı değiştirildi.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -930,6 +1182,138 @@
 					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalError"
+					}
+				}
+			},
+			"patch": {
+				"operationId": "updateCustomerVerification",
+				"summary": "Bekleyen müşteri tanı formunu güncelle",
+				"description": "Onay bekleyen, imzalı PDF yüklenmemiş ve panelde onaylanmakta olmayan formun alanlarını günceller. Yalnız gönderilen alanlar değişir; değer aynıysa kayıt yazılmaz. idCardType pasaport yapılırsa forma yüklenmiş arka yüz görseli kaldırılır. Güncelleme formun sürümünü değiştirir: daha önce alınan PDF ETag değeri geçersiz olur, imzalı PDF için PDF yeniden indirilmelidir. POST 409 CONFLICT yanıtındaki existingId ile mevcut bekleyen form bu uçla güncellenebilir.",
+				"tags": ["Customers"],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "Kayıt kimliği (ObjectId).",
+						"schema": {
+							"type": "string",
+							"pattern": "^[a-fA-F0-9]{24}$"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/VerificationUpdateRequest"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Form güncellendi (veya değişiklik yoktu).",
+						"headers": {
+							"x-request-id": {
+								"description": "İstek kimliği; yanıt gövdesindeki meta.requestId ile aynıdır.",
+								"schema": {
+									"type": "string",
+									"format": "uuid"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VerificationChangeResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationFailed"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFound"
+					},
+					"409": {
+						"description": "Form değiştirilemez durumda: MTF_REJECTED (reddedildi), MTF_DELETED (iptal/silindi), MTF_FINALIZED (onaylandı), MTF_SIGNED (imzalı PDF yüklendi), MTF_APPROVAL_IN_PROGRESS (panelde onaylanıyor) veya MTF_CHANGED (eşzamanlı değişiklik).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						}
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalError"
+					}
+				}
+			},
+			"delete": {
+				"operationId": "cancelCustomerVerification",
+				"summary": "Bekleyen müşteri tanı formunu iptal et",
+				"description": "Onay bekleyen ve imzalı PDF yüklenmemiş formu iptal eder (yumuşak silme: isDeleted=true, deleteSource=api). Forma yüklenen geçici kimlik ve belge dosyaları silinir. Onaylanmış, imzalı veya panelde onaylanmakta olan form iptal edilemez (409). Aynı form için istek tekrarlanırsa 200 ile güncel kayıt döner. Gövde gönderilmez.",
+				"tags": ["Customers"],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"description": "Kayıt kimliği (ObjectId).",
+						"schema": {
+							"type": "string",
+							"pattern": "^[a-fA-F0-9]{24}$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Form iptal edildi (status=deleted).",
+						"headers": {
+							"x-request-id": {
+								"description": "İstek kimliği; yanıt gövdesindeki meta.requestId ile aynıdır.",
+								"schema": {
+									"type": "string",
+									"format": "uuid"
+								}
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/VerificationChangeResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationFailed"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFound"
+					},
+					"409": {
+						"description": "Form değiştirilemez durumda: MTF_REJECTED (reddedildi), MTF_DELETED (iptal/silindi), MTF_FINALIZED (onaylandı), MTF_SIGNED (imzalı PDF yüklendi), MTF_APPROVAL_IN_PROGRESS (panelde onaylanıyor), MTF_CHANGED (eşzamanlı değişiklik).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorResponse"
+								}
+							}
+						}
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
@@ -1011,7 +1395,7 @@
 						"$ref": "#/components/responses/NotFound"
 					},
 					"409": {
-						"description": "Form onaylanmış, imzalanmış veya eşzamanlı olarak değiştirilmiş.",
+						"description": "Form onaylanmış, imzalanmış, panelde onaylanıyor (MTF_APPROVAL_IN_PROGRESS) veya eşzamanlı olarak değiştirilmiş.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1067,7 +1451,7 @@
 						"headers": {
 							"ETag": {
 								"required": true,
-								"description": "PDF'nin üretildiği form sürümü.",
+								"description": "PDF'nin üretildiği form sürümü. Form verisi, kimlik görselleri ve PDF görünümünü etkileyen yazdırma ayarları (başlık, logo, yasal metin, gereksinimler) değişirse değer değişir.",
 								"schema": {
 									"type": "string"
 								}
@@ -1216,7 +1600,7 @@
 						}
 					},
 					"424": {
-						"description": "İmzalı PDF güvenli depodan alınamadı veya doğrulanamadı.",
+						"description": "İmzalı PDF güvenli depodan alınamadı veya doğrulanamadı (yüklemede kaydedilen SHA-256 özeti ile eşleşmeyen dosya döndürülmez).",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1296,7 +1680,7 @@
 						"$ref": "#/components/responses/NotFound"
 					},
 					"409": {
-						"description": "Forma daha önce farklı bir imzalı PDF bağlanmış veya form eşzamanlı değiştirilmiş.",
+						"description": "Forma daha önce farklı bir imzalı PDF bağlanmış, form panelde onaylanıyor (MTF_APPROVAL_IN_PROGRESS) veya form eşzamanlı değiştirilmiş.",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -4755,7 +5139,7 @@
 			},
 			"VerificationCreateRequest": {
 				"type": "object",
-				"description": "Müşteri tanı formu gövdesi — data zarfı zorunludur. Salt okunur alanlar (isApproval, isSigned, isDeleted, masakStatus, companiesId, userId, approval*, requirementsSnapshot, printSnapshot, contractVersion, uuid vb.) ve bilinmeyen alanlar 400 döner.",
+				"description": "Müşteri tanı formu gövdesi — data zarfı zorunludur. Salt okunur alanlar (isApproval, isSigned, isDeleted, isRejected, rejectReason, rejectedAt, deletedAt, deleteSource, masakStatus, companiesId, userId, approval*, requirementsSnapshot, printSnapshot, contractVersion, sourceHostname, uuid vb.) ve bilinmeyen alanlar 400 döner.",
 				"properties": {
 					"data": {
 						"type": "object",
@@ -4851,6 +5235,17 @@
 							},
 							"companyDocuments": {
 								"$ref": "#/components/schemas/CompanyDocumentsInput"
+							},
+							"externalSource": {
+								"type": "string",
+								"pattern": "^[a-z0-9][a-z0-9_.-]{0,31}$",
+								"description": "Formu oluşturan dış sistem (ör. ikas). Küçük harfe çevrilir; harf, rakam, nokta, alt çizgi ve tire içerebilir (en fazla 32 karakter)."
+							},
+							"externalRef": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 200,
+								"description": "Dış sistemdeki referans (ör. ikas:<mağaza>:<sipariş>). externalSource ile birlikte gönderilir; kontrol karakteri içeremez. Benzersizlik zorunlu değildir."
 							}
 						},
 						"required": ["idNo", "nameSurname"]
@@ -5334,6 +5729,49 @@
 					"updatedAt": {
 						"type": "string",
 						"format": "date-time"
+					},
+					"status": {
+						"type": "string",
+						"enum": ["pending", "signed", "approved", "rejected", "deleted"],
+						"description": "Formun hesaplanmış durumu: approved (onaylandı), rejected (uyum birimi reddetti), deleted (silindi/iptal edildi), signed (imzalı PDF yüklendi, onay bekliyor), pending (onay bekliyor)."
+					},
+					"isDeleted": {
+						"type": "boolean",
+						"description": "Form silinmiş, iptal edilmiş veya reddedilmiş mi."
+					},
+					"isRejected": {
+						"type": "boolean",
+						"nullable": true,
+						"description": "Form uyum birimi tarafından reddedildi mi. Reddedilen form kapanır (isDeleted=true)."
+					},
+					"rejectReason": {
+						"type": "string",
+						"nullable": true,
+						"description": "Panelde girilen ret gerekçesi. Yalnız entegrasyon ve uyum birimi içindir; müşteriye gösterilmemelidir."
+					},
+					"rejectedAt": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					},
+					"deletedAt": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true,
+						"description": "Silme, iptal veya ret zamanı (yeni kayıtlarda)."
+					},
+					"externalSource": {
+						"type": "string",
+						"pattern": "^[a-z0-9][a-z0-9_.-]{0,31}$",
+						"description": "Formu oluşturan dış sistem (ör. ikas). Küçük harfe çevrilir; harf, rakam, nokta, alt çizgi ve tire içerebilir (en fazla 32 karakter).",
+						"nullable": true
+					},
+					"externalRef": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 200,
+						"description": "Dış sistemdeki referans (ör. ikas:<mağaza>:<sipariş>). externalSource ile birlikte gönderilir; kontrol karakteri içeremez. Benzersizlik zorunlu değildir.",
+						"nullable": true
 					}
 				}
 			},
@@ -5672,6 +6110,12 @@
 							},
 							"signedDocument": {
 								"$ref": "#/components/schemas/SignedDocumentMeta"
+							},
+							"deleteSource": {
+								"type": "string",
+								"enum": ["panel", "api"],
+								"nullable": true,
+								"description": "Formu kapatan kanal."
 							}
 						}
 					}
@@ -8703,6 +9147,397 @@
 					"invalid": {
 						"type": "boolean",
 						"description": "Okunamayan öğede yalnız bu işaret bulunur."
+					}
+				}
+			},
+			"VerificationUpdateRequest": {
+				"type": "object",
+				"description": "Bekleyen formun güncellenecek alanları — data zarfı zorunludur. Yalnız gönderilen alanlar değişir. idNo, idType ve companyDocuments oluşturulduktan sonra değiştirilemez (400 immutable); salt okunur ve bilinmeyen alanlar 400 döner.",
+				"properties": {
+					"data": {
+						"type": "object",
+						"minProperties": 1,
+						"properties": {
+							"nameSurname": {
+								"type": "string",
+								"minLength": 1,
+								"description": "Ad soyad / ünvan; boş olamaz."
+							},
+							"idCardType": {
+								"type": "string",
+								"enum": ["idCard", "passport", "dlCard", "other"],
+								"default": "idCard"
+							},
+							"nationality": {
+								"type": "string",
+								"default": "TR"
+							},
+							"birthplace": {
+								"type": "string"
+							},
+							"birthday": {
+								"type": "string"
+							},
+							"phone": {
+								"type": "string"
+							},
+							"phone2": {
+								"type": "string"
+							},
+							"email": {
+								"type": "string"
+							},
+							"iban": {
+								"type": "string"
+							},
+							"taxOffice": {
+								"type": "string"
+							},
+							"registryNo": {
+								"type": "string"
+							},
+							"activityName": {
+								"type": "string"
+							},
+							"naceCode": {
+								"type": "string"
+							},
+							"countriesCode": {
+								"type": "string"
+							},
+							"countries": {
+								"type": "string"
+							},
+							"statesCode": {
+								"type": "string"
+							},
+							"states": {
+								"type": "string"
+							},
+							"cities": {
+								"type": "string"
+							},
+							"address": {
+								"type": "string"
+							},
+							"motherName": {
+								"type": "string"
+							},
+							"fatherName": {
+								"type": "string"
+							},
+							"jobName": {
+								"type": "string"
+							},
+							"isAbroad": {
+								"type": "boolean"
+							},
+							"onlyInvoice": {
+								"type": "boolean",
+								"description": "Yalnız fatura kaydı olarak oluştur."
+							},
+							"customerRelation": {
+								"$ref": "#/components/schemas/CustomerRelation"
+							},
+							"externalSource": {
+								"type": "string",
+								"pattern": "^[a-z0-9][a-z0-9_.-]{0,31}$",
+								"description": "Formu oluşturan dış sistem (ör. ikas). Küçük harfe çevrilir; harf, rakam, nokta, alt çizgi ve tire içerebilir (en fazla 32 karakter)."
+							},
+							"externalRef": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 200,
+								"description": "Dış sistemdeki referans (ör. ikas:<mağaza>:<sipariş>). externalSource ile birlikte gönderilir; kontrol karakteri içeremez. Benzersizlik zorunlu değildir."
+							}
+						}
+					}
+				},
+				"required": ["data"]
+			},
+			"VerificationChangeResponse": {
+				"type": "object",
+				"properties": {
+					"success": {
+						"type": "boolean",
+						"enum": [true]
+					},
+					"data": {
+						"$ref": "#/components/schemas/VerificationListItem"
+					},
+					"meta": {
+						"$ref": "#/components/schemas/MetaBase"
+					}
+				},
+				"required": ["success", "data", "meta"]
+			},
+			"VerificationTheme": {
+				"type": "object",
+				"nullable": true,
+				"description": "Panelde 'Müşteri tanı formu sayfası' ayarındaki tema (normalize edilmiş). Tema yoksa null döner; bu durumda Sarraf varsayılanı kullanılır.",
+				"properties": {
+					"primary": {
+						"type": "string",
+						"description": "Ana renk (#rrggbb) veya boş."
+					},
+					"accent": {
+						"type": "string"
+					},
+					"background": {
+						"type": "string"
+					},
+					"heading": {
+						"type": "string"
+					},
+					"railStyle": {
+						"type": "string",
+						"enum": ["solid", "gradient"]
+					},
+					"railFrom": {
+						"type": "string"
+					},
+					"railTo": {
+						"type": "string"
+					},
+					"railAngle": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 360
+					},
+					"railWatermark": {
+						"type": "string",
+						"description": "https adresi veya boş."
+					},
+					"railWatermarkOpacity": {
+						"type": "number",
+						"minimum": 0.02,
+						"maximum": 0.4
+					},
+					"railWatermarkPosition": {
+						"type": "string",
+						"enum": ["bottom", "bottom-left", "bottom-right", "center"]
+					},
+					"railActive": {
+						"type": "string",
+						"enum": ["dot", "pill"]
+					},
+					"radius": {
+						"type": "string",
+						"enum": ["sharp", "medium", "default", "round"]
+					},
+					"font": {
+						"type": "string",
+						"description": "Yazı tipi anahtarı (ör. inter, manrope) veya boş."
+					},
+					"headingFont": {
+						"type": "string"
+					},
+					"eyebrow": {
+						"type": "boolean"
+					},
+					"introTitle": {
+						"type": "string",
+						"maxLength": 60
+					},
+					"introLead": {
+						"type": "string",
+						"maxLength": 240
+					},
+					"logo": {
+						"type": "string",
+						"description": "https adresi veya boş."
+					},
+					"logoDark": {
+						"type": "string"
+					},
+					"favicon": {
+						"type": "string"
+					},
+					"brandName": {
+						"type": "string",
+						"maxLength": 80
+					},
+					"poweredBy": {
+						"type": "boolean"
+					}
+				}
+			},
+			"VerificationThemeResponse": {
+				"type": "object",
+				"properties": {
+					"success": {
+						"type": "boolean",
+						"enum": [true]
+					},
+					"data": {
+						"type": "object",
+						"properties": {
+							"theme": {
+								"$ref": "#/components/schemas/VerificationTheme"
+							},
+							"company": {
+								"type": "object",
+								"properties": {
+									"title": {
+										"type": "string",
+										"description": "Firma unvanı."
+									},
+									"formTitle": {
+										"type": "string",
+										"description": "Müşteri tanı formu ayarlarındaki başlık."
+									},
+									"logo": {
+										"type": "string",
+										"description": "Form ayarlarındaki veya firmadaki https logo adresi; yoksa boş."
+									}
+								}
+							},
+							"legalText": {
+								"type": "string",
+								"description": "Müşteri tanı formunda gösterilen KVKK metni (HTML). Görünür içeriği yoksa boş; kendi varsayılan metninizi gösterin. Sayfaya eklemeden önce HTML temizliği yapın."
+							}
+						},
+						"required": ["theme", "company"]
+					},
+					"meta": {
+						"$ref": "#/components/schemas/MetaBase"
+					}
+				},
+				"required": ["success", "data", "meta"]
+			},
+			"OrderComplianceSettings": {
+				"type": "object",
+				"description": "Firmanın e-ticaret sipariş uyumu ayarı. Ayar açılmamışsa enabled=false döner; entegrasyon kendi eşikleriyle çalışır.",
+				"properties": {
+					"enabled": {
+						"type": "boolean"
+					},
+					"kycLimit": {
+						"type": "number",
+						"description": "Müşteri tanı limiti (en fazla 370000)."
+					},
+					"approvalLimit": {
+						"type": "number",
+						"description": "Ek uyum onayı limiti."
+					}
+				},
+				"required": ["enabled", "kycLimit", "approvalLimit"]
+			},
+			"OrderApprovalRequest": {
+				"type": "object",
+				"required": ["data"],
+				"properties": {
+					"data": {
+						"type": "object",
+						"required": ["externalSource", "externalRef", "orderAmount", "cumulativeAmount"],
+						"properties": {
+							"externalSource": {
+								"type": "string",
+								"pattern": "^[a-z0-9][a-z0-9_.-]{0,31}$",
+								"description": "Formu oluşturan dış sistem (ör. ikas). Küçük harfe çevrilir; harf, rakam, nokta, alt çizgi ve tire içerebilir (en fazla 32 karakter)."
+							},
+							"externalRef": {
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 200,
+								"description": "Dış sistemdeki referans (ör. ikas:<mağaza>:<sipariş>). externalSource ile birlikte gönderilir; kontrol karakteri içeremez. Benzersizlik zorunlu değildir."
+							},
+							"orderNumber": {
+								"type": "string",
+								"maxLength": 64
+							},
+							"orderedAt": {
+								"type": "string",
+								"format": "date-time"
+							},
+							"orderAmount": {
+								"type": "number",
+								"minimum": 0
+							},
+							"cumulativeAmount": {
+								"type": "number",
+								"minimum": 0,
+								"description": "Müşterinin toplam işlem tutarı."
+							},
+							"currencyCode": {
+								"type": "string",
+								"maxLength": 8
+							},
+							"idNo": {
+								"type": "string",
+								"maxLength": 32
+							},
+							"nameSurname": {
+								"type": "string",
+								"maxLength": 200
+							},
+							"phone": {
+								"type": "string",
+								"maxLength": 32
+							},
+							"email": {
+								"type": "string",
+								"maxLength": 160
+							},
+							"verificationId": {
+								"type": "string",
+								"pattern": "^[a-fA-F0-9]{24}$"
+							},
+							"cancelled": {
+								"type": "boolean",
+								"description": "true ise kayıt sipariş iptali olarak kapanır."
+							}
+						}
+					}
+				}
+			},
+			"OrderApproval": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"externalSource": {
+						"type": "string"
+					},
+					"externalRef": {
+						"type": "string"
+					},
+					"orderNumber": {
+						"type": "string",
+						"nullable": true
+					},
+					"orderAmount": {
+						"type": "number"
+					},
+					"cumulativeAmount": {
+						"type": "number"
+					},
+					"verificationId": {
+						"type": "string",
+						"nullable": true
+					},
+					"status": {
+						"type": "string",
+						"enum": ["pending", "approved", "rejected", "cancelled"]
+					},
+					"decisionNote": {
+						"type": "string",
+						"nullable": true,
+						"description": "Uyum biriminin iç notudur; müşteriye gösterilmemelidir."
+					},
+					"decidedAt": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					},
+					"createdAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"updatedAt": {
+						"type": "string",
+						"format": "date-time"
 					}
 				}
 			}
