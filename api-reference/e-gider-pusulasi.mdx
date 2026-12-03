@@ -7,6 +7,8 @@ E-gider, firmanız için yönetim ekranından açılır. Yalnız aktivasyondan s
 
 Firmanızda E-Gider etkinse **Konfigürasyon → Gider Pusulası Ayarları → E-Gider Ayarları** bölümünden bilinmeyen telefon numarasını ve otomatik kod tercihini girin. Konfigürasyon, banka otomasyonu ve manuel E-Gider ekranlarının ayar okuması Nilvera genel mail ayarlarına bağlı değildir. Tercihleri kaydetmek belge veya SMS göndermez.
 
+SarrafPro panelinde, envanter tanımının **Birim Hesabı** bölümünden **Gider Pusulasında Uygula** seçeneğini açabilirsiniz. Varsayılanı kapalı olan bu seçenek, Manuel Pusula ve Banka Hareketleri ekranındaki Manuel Hesaplama formunda otomatik miktara ürünün birim kuralını uygular ve satır toplamını korur.
+
 Gönderim sırası `prepare` → PDF önizlemesi → `sms` → `confirm` şeklindedir. Taslak hazırlandığında içerik ve telefon kilitlenir. İlk aşama yalnız vergisiz alım pusulasını, TRY ve döviz kuru 1 ile destekler. Has kuru kalem hesabında kullanılır; belgenin döviz kuru değildir.
 
 Yeni belgenin ortamı firmanın test modundan alınır. Sarraf SMS doğrulamasını her zaman `Customer` modunda yürütür; kodu Sarraf üretip gönderir. Firmanın varsayılan doğrulama telefonu ve otomatik kod tercihi belgeye kaydedilir. Otomatik kod tercihi kapalıyken müşteriden alınan kodu girin; SMS sahibi yine `Customer` kalır. Kayıt oluşturma ve gönderim adımları, firma bağlantısı doğrulandıktan sonra gerekirse Nilvera hesabını otomatik `Customer` moduna geçirir. Durum ve dosya okumaları mod değiştirmez.
