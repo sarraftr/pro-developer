@@ -1,0 +1,60 @@
+---
+title: "Muhasip API bağlantısı"
+sidebarTitle: "Bağlantı ve izinler"
+description: "SarrafPro API hesabınızla Muhasip carilerine, faturalarına ve ödeme işlemlerine aynı alan adından erişin."
+---
+
+SarrafPro firmanızın mevcut API hesabıyla **`https://api.sarraf.pro/muhasip`** temel adresini kullanın. HTTP Basic kullanıcı adı olarak `apiUserId`, parola olarak `secretKey` değerini gönderin. Hesabınız etkin olmalı ve erişim süresi devam etmelidir. Firma için ücretli paket gerekir.
+
+| İşlem | Yöntem ve yol | Modül Bazlı izin |
+| --- | --- | --- |
+| SarrafPro müşterilerini listele | `GET /v1/customers` | `sarraf:customers:read` |
+| Muhasip carilerini listele | `GET /muhasip/accounting/contacts` | `muhasip:contacts:read` |
+| Muhasip carisi oluştur | `POST /muhasip/accounting/contacts` | `muhasip:contacts:write` |
+| Muhasip uygulamalarını listele | `GET /muhasip/apps` | `muhasip:apps:read` |
+
+**Admin** iki ürünün de firmanıza açık işlemlerini kapsar. **Modül Bazlı** hesaplarda **Sistem Ayarları → API Hesabı → API Hesapları** listesinden **Yetki** sütununu açın. **Muhasip** bölümünde gereken izinleri seçin. Cari listesini okumak için **Ön Muhasebe → Cari Hesaplar → Okuma** yeterlidir.
+
+[Muhasip izin tablosu](https://docs.muhasip.pro/baslangic/kimlik-ve-izinler) · [SarrafPro izinleri](/api-reference/genel-bakis) · [Muhasip OpenAPI dosyasını indirin](/api-reference/muhasip-openapi.json)
+
+## `GET /muhasip/accounting/contacts` ile cari listesini okuyun
+
+Kimlik bilgilerini sunucunuzda ortam değişkenlerinden okuyun. Aşağıdaki örnek ilk 25 cariyi ister.
+
+```bash
+curl 'https://api.sarraf.pro/muhasip/accounting/contacts?page=1&limit=25'   --user "$API_USER_ID:$API_SECRET"   --header 'Accept: application/json'
+```
+
+| Sorgu alanı | Açıklama |
+| --- | --- |
+| `page` | Sayfa numarası 1 ile 100.000 arasında olmalıdır. Varsayılan 1’dir. |
+| `limit` | Sayfa başına 1 ile 100 kayıt isteyebilirsiniz. Varsayılan 25’tir. |
+
+Boş bir cari listesinin yanıtı şu biçimdedir.
+
+```json
+{
+  "status": true,
+  "result": {
+    "items": [],
+    "pagination": { "page": 1, "limit": 25, "total": 0, "totalPages": 0 }
+  }
+}
+```
+
+Bu işlemde kayıtlar `result.items` içindedir. `/v1/customers` çağrısında kayıtları `data` alanından okursunuz.
+
+## Erişim hataları
+
+| HTTP | Kod | Kontrol edilecek alan |
+| --- | --- | --- |
+| 401 | `UNAUTHORIZED` | Kullanıcı kimliği, gizli değer, geçerlilik süresi ve firmanın SarrafPro erişimi |
+| 403 | `API_PRODUCT_FORBIDDEN` | Hesabın Muhasip erişimi ve ürün seçimi |
+| 403 | `API_SCOPE_FORBIDDEN` | İlgili Muhasip modülünün okuma veya yazma izni |
+| 403 | `API_IP_FORBIDDEN` | İstek gönderen sunucunun çıkış IP adresi |
+
+## İşlem sonucunu takip edin
+
+Muhasip örneklerindeki temel adresi `https://api.sarraf.pro/muhasip` ile değiştirin. `/v1` eklemeyin. İlgili işlemin gerektirdiği `Idempotency-Key` ve `If-Match` başlıklarını koruyun.
+
+Yanıttaki `statusUrl` alanı `/muhasip/apps/operations/{operationId}` yolunu içerir. Bu yolu `https://api.sarraf.pro` kök adresine ekleyin. Aynı işlem için öneki iki kez yazmayın. Sonuç belirsizse yeni bir ödeme veya belge oluşturmadan önce [işlem durumunu kontrol edin](https://docs.muhasip.pro/rehberler/islem-takibi).

@@ -2,7 +2,7 @@
 	"openapi": "3.0.3",
 	"info": {
 		"title": "SarrafPro API v1",
-		"version": "1.0.0",
+		"version": "1.0.1",
 		"description": "SarrafPro sürümlü dış API yüzeyi. Cari hesaplar, uyum kayıtları, banka hesapları ve hareketleri okunabilir; fatura ve gider pusulası oluşturulup gönderilebilir; KMTS etiket/işaret kodları sorgulanabilir. Kimlik doğrulama HTTP Basic'tir: base64(apiUserId:secretKey). Tüm yanıtlar sabit zarf formatındadır: başarılı yanıtta success/data/meta, hatalı yanıtta success/error{code,message,details}/traceId. Her yanıtta x-request-id başlığı döner ve traceId ile aynıdır."
 	},
 	"servers": [
@@ -53,7 +53,7 @@
 			"get": {
 				"operationId": "listCustomers",
 				"summary": "Cari hesap listesi",
-				"description": "Şirkete ait cari hesapları sayfalı, filtreli ve sıralı listeler. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner. Muhasebe/e-ticaret incremental senkronizasyonu için updatedSince + sort=updatedAt:asc önerilir.",
+				"description": "Şirkete ait cari hesapları sayfalı, filtreli ve sıralı listeler. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner. Muhasebe/e-ticaret incremental senkronizasyonu için updatedSince + sort=updatedAt:asc önerilir.\n\nModül Bazlı erişimde `sarraf:customers:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -228,6 +228,9 @@
 							}
 						}
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"description": "Beklenmeyen sunucu hatası.",
 						"content": {
@@ -238,12 +241,13 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:customers:read"
 			},
 			"post": {
 				"operationId": "createCustomer",
 				"summary": "Hızlı cari ekleme",
-				"description": "Doğrudan cari (müşteri) kaydı oluşturur; kayıt anında kullanılabilir ve saveType daima \"api\" olur. Aynı idNo ile kayıt varsa 409 CONFLICT döner ve details içinde existingId verilir. idType=company ve customerRelation gönderilirse temsilci/ortak kaydı da oluşur. Salt okunur alanlar (recordLevel, isVerify, isValid, isPhoto, saveType, source*, docTypes, year, companiesId, userId vb.) gönderilirse 400 döner. Müşteri tanı (KYC) formu açmak için POST /v1/customers/verifications kullanılır.",
+				"description": "Doğrudan cari (müşteri) kaydı oluşturur; kayıt anında kullanılabilir ve saveType daima \"api\" olur. Aynı idNo ile kayıt varsa 409 CONFLICT döner ve details içinde existingId verilir. idType=company ve customerRelation gönderilirse temsilci/ortak kaydı da oluşur. Salt okunur alanlar (recordLevel, isVerify, isValid, isPhoto, saveType, source*, docTypes, year, companiesId, userId vb.) gönderilirse 400 döner. Müşteri tanı (KYC) formu açmak için POST /v1/customers/verifications kullanılır.\n\nModül Bazlı erişimde `sarraf:customers:write` iznini seçin.",
 				"tags": ["Customers"],
 				"requestBody": {
 					"required": true,
@@ -281,6 +285,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"409": {
 						"description": "Aynı idNo ile müşteri kaydı zaten var (details[0].existingId mevcut kaydı gösterir).",
 						"content": {
@@ -294,14 +301,15 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:customers:write"
 			}
 		},
 		"/v1/customers/{id}": {
 			"get": {
 				"operationId": "getCustomer",
 				"summary": "Cari hesap detayı",
-				"description": "Tek cari hesabın geniş kaydını döner. PII alanları (motherName, fatherName, birthplace vb.) yalnız bu uçta yer alır. Ayrıca gömülü uyum özeti döner: verification (müşteri tanı formu durumu; idNo yoksa null), masak (idNo bazlı son sorgu özeti; hiç sorgu yoksa null) ve events (sicil olayı sayısı + en yeni olay; tam liste GET /v1/customers/events ile alınır).",
+				"description": "Tek cari hesabın geniş kaydını döner. PII alanları (motherName, fatherName, birthplace vb.) yalnız bu uçta yer alır. Ayrıca gömülü uyum özeti döner: verification (müşteri tanı formu durumu; idNo yoksa null), masak (idNo bazlı son sorgu özeti; hiç sorgu yoksa null) ve events (sicil olayı sayısı + en yeni olay; tam liste GET /v1/customers/events ile alınır).\n\nModül Bazlı erişimde `sarraf:customers:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -355,6 +363,9 @@
 							}
 						}
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"description": "Kayıt bulunamadı.",
 						"content": {
@@ -375,14 +386,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:customers:read"
 			}
 		},
 		"/v1/bank-transactions": {
 			"get": {
 				"operationId": "listBankTransactions",
 				"summary": "Banka hareketleri listesi",
-				"description": "Şirkete ait banka gelen/giden hareketlerini sayfalı, filtreli ve sıralı listeler. incoming=true yalnız gelen hareketleri döner. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner. Incremental senkronizasyon için updatedSince + sort=updatedAt:asc önerilir.",
+				"description": "Şirkete ait banka gelen/giden hareketlerini sayfalı, filtreli ve sıralı listeler. incoming=true yalnız gelen hareketleri döner. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner. Incremental senkronizasyon için updatedSince + sort=updatedAt:asc önerilir.\n\nModül Bazlı erişimde `sarraf:transactions:read` iznini seçin.",
 				"tags": ["Bank transactions"],
 				"parameters": [
 					{
@@ -556,6 +568,9 @@
 							}
 						}
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"description": "Beklenmeyen sunucu hatası.",
 						"content": {
@@ -566,14 +581,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:transactions:read"
 			}
 		},
 		"/v1/bank-transactions/{id}": {
 			"get": {
 				"operationId": "getBankTransaction",
 				"summary": "Banka hareketi detayı",
-				"description": "Tek banka hareketinin geniş kaydını döner. Cevabın masak bölümü, işlem göndericisinin idNo'suna ait en son MASAK/WANTED/PEP sorgu kaydını gömer; hiç sorgulanmadıysa status 0 ve lastQueriedAt null döner.",
+				"description": "Tek banka hareketinin geniş kaydını döner. Cevabın masak bölümü, işlem göndericisinin idNo'suna ait en son MASAK/WANTED/PEP sorgu kaydını gömer; hiç sorgulanmadıysa status 0 ve lastQueriedAt null döner.\n\nModül Bazlı erişimde `sarraf:transactions:read` iznini seçin.",
 				"tags": ["Bank transactions"],
 				"parameters": [
 					{
@@ -627,6 +643,9 @@
 							}
 						}
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"description": "Kayıt bulunamadı.",
 						"content": {
@@ -647,14 +666,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:transactions:read"
 			}
 		},
 		"/v1/customers/verifications": {
 			"get": {
 				"operationId": "listComplianceVerifications",
 				"summary": "Müşteri tanı formu listesi (KYC/Accord)",
-				"description": "Şirkete ait müşteri tanı formu kayıtlarını sayfalı, filtreli ve sıralı listeler. Silinmiş, iptal edilmiş veya reddedilmiş formlar varsayılan olarak dönmez; isDeleted=true veya isRejected=true ile sorgulanabilir. externalRef filtresi verildiğinde (isDeleted/isRejected verilmemişse) kapalı formlar da döner; her kaydın status alanı durumu gösterir. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
+				"description": "Şirkete ait müşteri tanı formu kayıtlarını sayfalı, filtreli ve sıralı listeler. Silinmiş, iptal edilmiş veya reddedilmiş formlar varsayılan olarak dönmez; isDeleted=true veya isRejected=true ile sorgulanabilir. externalRef filtresi verildiğinde (isDeleted/isRejected verilmemişse) kapalı formlar da döner; her kaydın status alanı durumu gösterir. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.\n\nModül Bazlı erişimde `sarraf:verifications:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -850,15 +870,19 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:read"
 			},
 			"post": {
 				"operationId": "createCustomerVerification",
 				"summary": "Müşteri tanı formu oluşturma",
-				"description": "Müşteri tanı (KYC) formatında yeni kayıt oluşturur: onay bekleyen bir form yazılır (isApproval daima false doğar; API doğrudan onaylı müşteri yaratmaz; onay panel akışında tamamlanır). Aynı idNo ile onay bekleyen form varsa 409 CONFLICT döner ve details içinde existingId verilir. Salt okunur alanlar (isApproval, masakStatus, companiesId vb.) gönderilirse 400 döner. idType=company iken companyDocuments (taxDoc, activeDoc, registryDoc, signDoc) kabul edilir: Accord ile aynı doğrulama (PDF/JPEG/PNG, belge başına en fazla 2 MiB, uzantı ve dosya imzası kontrolü) uygulanır, içerik güvenli geçici depoya yazılır ve panel onayında kimlik servisine taşınır. Bu forma ait kimlik/pasaport görselleri PUT /v1/customers/verifications/{id}/identity-documents/{side} ile yüklenir. externalSource gönderilen formlarda MASAK sorgusu oluşturma anında yapılır (masakStatus).",
+				"description": "Müşteri tanı (KYC) formatında yeni kayıt oluşturur: onay bekleyen bir form yazılır (isApproval daima false doğar; API doğrudan onaylı müşteri yaratmaz; onay panel akışında tamamlanır). Aynı idNo ile onay bekleyen form varsa 409 CONFLICT döner ve details içinde existingId verilir. Salt okunur alanlar (isApproval, masakStatus, companiesId vb.) gönderilirse 400 döner. idType=company iken companyDocuments (taxDoc, activeDoc, registryDoc, signDoc) kabul edilir: Accord ile aynı doğrulama (PDF/JPEG/PNG, belge başına en fazla 2 MiB, uzantı ve dosya imzası kontrolü) uygulanır, içerik güvenli geçici depoya yazılır ve panel onayında kimlik servisine taşınır. Bu forma ait kimlik/pasaport görselleri PUT /v1/customers/verifications/{id}/identity-documents/{side} ile yüklenir. externalSource gönderilen formlarda MASAK sorgusu oluşturma anında yapılır (masakStatus).\n\nModül Bazlı erişimde `sarraf:verifications:write` iznini seçin.",
 				"tags": ["Customers"],
 				"requestBody": {
 					"required": true,
@@ -896,6 +920,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"409": {
 						"description": "Aynı idNo ile onay bekleyen form zaten var (details[0].existingId mevcut kaydı gösterir).",
 						"content": {
@@ -909,14 +936,15 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:write"
 			}
 		},
 		"/v1/customers/verifications/theme": {
 			"get": {
 				"operationId": "getVerificationTheme",
 				"summary": "Müşteri tanı formu teması",
-				"description": "Firmanın müşteri tanı formu sayfası temasını (renk, yazı tipi, logo) ve firma unvanını döner. Dış entegrasyonlar müşteriye gösterdikleri sayfa ve e-postalarda aynı görünümü kullanabilir. Alan adları ve iç ayarlar dönmez.",
+				"description": "Firmanın müşteri tanı formu sayfası temasını (renk, yazı tipi, logo) ve firma unvanını döner. Dış entegrasyonlar müşteriye gösterdikleri sayfa ve e-postalarda aynı görünümü kullanabilir. Alan adları ve iç ayarlar dönmez.\n\nModül Bazlı erişimde `sarraf:verifications:read` iznini seçin.",
 				"tags": ["Customers"],
 				"responses": {
 					"200": {
@@ -941,17 +969,21 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:read"
 			}
 		},
 		"/v1/customers/verifications/{id}": {
 			"get": {
 				"operationId": "getComplianceVerification",
 				"summary": "Müşteri tanı formu detayı",
-				"description": "Tek formun geniş kaydını döner. Belge içerikleri dönmez; companyDocuments ve varsa signedDocument yalnız dosya metası içerir.",
+				"description": "Tek formun geniş kaydını döner. Belge içerikleri dönmez; companyDocuments ve varsa signedDocument yalnız dosya metası içerir.\n\nModül Bazlı erişimde `sarraf:verifications:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -991,18 +1023,22 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:read"
 			},
 			"patch": {
 				"operationId": "updateCustomerVerification",
 				"summary": "Bekleyen müşteri tanı formunu güncelle",
-				"description": "Onay bekleyen, imzalı PDF yüklenmemiş ve panelde onaylanmakta olmayan formun alanlarını günceller. Yalnız gönderilen alanlar değişir; değer aynıysa kayıt yazılmaz. idCardType pasaport yapılırsa forma yüklenmiş arka yüz görseli kaldırılır. Güncelleme formun sürümünü değiştirir: daha önce alınan PDF ETag değeri geçersiz olur, imzalı PDF için PDF yeniden indirilmelidir. POST 409 CONFLICT yanıtındaki existingId ile mevcut bekleyen form bu uçla güncellenebilir.",
+				"description": "Onay bekleyen, imzalı PDF yüklenmemiş ve panelde onaylanmakta olmayan formun alanlarını günceller. Yalnız gönderilen alanlar değişir; değer aynıysa kayıt yazılmaz. idCardType pasaport yapılırsa forma yüklenmiş arka yüz görseli kaldırılır. Güncelleme formun sürümünü değiştirir: daha önce alınan PDF ETag değeri geçersiz olur, imzalı PDF için PDF yeniden indirilmelidir. POST 409 CONFLICT yanıtındaki existingId ile mevcut bekleyen form bu uçla güncellenebilir.\n\nModül Bazlı erişimde `sarraf:verifications:write` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -1052,6 +1088,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -1068,12 +1107,13 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:write"
 			},
 			"delete": {
 				"operationId": "cancelCustomerVerification",
 				"summary": "Bekleyen müşteri tanı formunu iptal et",
-				"description": "Onay bekleyen ve imzalı PDF yüklenmemiş formu iptal eder (yumuşak silme: isDeleted=true, deleteSource=api). Forma yüklenen geçici kimlik ve belge dosyaları silinir. Onaylanmış, imzalı veya panelde onaylanmakta olan form iptal edilemez (409). Aynı form için istek tekrarlanırsa 200 ile güncel kayıt döner. Gövde gönderilmez.",
+				"description": "Onay bekleyen ve imzalı PDF yüklenmemiş formu iptal eder (yumuşak silme: isDeleted=true, deleteSource=api). Forma yüklenen geçici kimlik ve belge dosyaları silinir. Onaylanmış, imzalı veya panelde onaylanmakta olan form iptal edilemez (409). Aynı form için istek tekrarlanırsa 200 ile güncel kayıt döner. Gövde gönderilmez.\n\nModül Bazlı erişimde `sarraf:verifications:write` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -1113,6 +1153,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -1129,14 +1172,15 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:write"
 			}
 		},
 		"/v1/customers/verifications/{id}/identity-documents/{side}": {
 			"put": {
 				"operationId": "putVerificationIdentityDocument",
 				"summary": "Müşteri tanı formuna kimlik görseli yükleme",
-				"description": "Onay bekleyen müşteri tanı formunun ön veya arka kimlik görselini ham dosya gövdesiyle ekler ya da aynı tarafı güvenli biçimde değiştirir. Kimlik numarası formdan alınır. İmzalanmış veya onaylanmış form değiştirilemez. Pasaport için yalnız front kabul edilir. Bu ikili dosya ucunda JSON data zarfı kullanılmaz.",
+				"description": "Onay bekleyen müşteri tanı formunun ön veya arka kimlik görselini ham dosya gövdesiyle ekler ya da aynı tarafı güvenli biçimde değiştirir. Kimlik numarası formdan alınır. İmzalanmış veya onaylanmış form değiştirilemez. Pasaport için yalnız front kabul edilir. Bu ikili dosya ucunda JSON data zarfı kullanılmaz.\n\nModül Bazlı erişimde `sarraf:identity:write` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -1202,6 +1246,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -1235,14 +1282,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:identity:write"
 			}
 		},
 		"/v1/customers/verifications/{id}/pdf": {
 			"get": {
 				"operationId": "getVerificationPdf",
 				"summary": "Müşteri tanı formu PDF çıktısı",
-				"description": "Belirtilen bekleyen veya onaylanmış formun imzasız PDF çıktısını üretir. Başarılı yanıt JSON değil, doğrudan PDF dosyasıdır. Yanıttaki ETag değeri imzalı PDF yüklenirken If-Match başlığında aynen gönderilmelidir. PDF üretmek formu onaylamaz veya imzalı duruma getirmez.",
+				"description": "Belirtilen bekleyen veya onaylanmış formun imzasız PDF çıktısını üretir. Başarılı yanıt JSON değil, doğrudan PDF dosyasıdır. Yanıttaki ETag değeri imzalı PDF yüklenirken If-Match başlığında aynen gönderilmelidir. PDF üretmek formu onaylamaz veya imzalı duruma getirmez.\n\nModül Bazlı erişimde `sarraf:verifications:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -1287,6 +1335,9 @@
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
+					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
 					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
@@ -1341,14 +1392,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:read"
 			}
 		},
 		"/v1/customers/verifications/{id}/signed-pdf": {
 			"get": {
 				"operationId": "getSignedVerificationPdf",
 				"summary": "İmzalı müşteri tanı formunu indirme",
-				"description": "Forma bağlanan imzalı PDF dosyasını güvenli belge deposundan aktarır. Dahili dosya adresi veya erişim anahtarı dönmez.",
+				"description": "Forma bağlanan imzalı PDF dosyasını güvenli belge deposundan aktarır. Dahili dosya adresi veya erişim anahtarı dönmez.\n\nModül Bazlı erişimde `sarraf:verifications:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -1390,6 +1442,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"description": "Form veya imzalı PDF bulunamadı.",
 						"content": {
@@ -1420,12 +1475,13 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:read"
 			},
 			"put": {
 				"operationId": "putSignedVerificationPdf",
 				"summary": "İmzalı müşteri tanı formunu yükleme",
-				"description": "E-ticaret tarafında müşteriye imzalatılan nihai PDF dosyasını forma bağlar ve isSigned değerini true yapar. Formu onaylamaz. PDF ham application/pdf gövdesiyle gönderilir; JSON data zarfı kullanılmaz. Aynı PDF aynı If-Match değeriyle tekrar gönderildiğinde mevcut sonuç döner. Farklı bir imzalı PDF sessizce mevcut belgenin üzerine yazılmaz.",
+				"description": "E-ticaret tarafında müşteriye imzalatılan nihai PDF dosyasını forma bağlar ve isSigned değerini true yapar. Formu onaylamaz. PDF ham application/pdf gövdesiyle gönderilir; JSON data zarfı kullanılmaz. Aynı PDF aynı If-Match değeriyle tekrar gönderildiğinde mevcut sonuç döner. Farklı bir imzalı PDF sessizce mevcut belgenin üzerine yazılmaz.\n\nModül Bazlı erişimde `sarraf:verifications:write` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -1486,6 +1542,9 @@
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
+					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
 					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
@@ -1560,14 +1619,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:write"
 			}
 		},
 		"/v1/customers/identity-documents": {
 			"get": {
 				"operationId": "listComplianceIdentityDocuments",
 				"summary": "Kimlik belge kayıtları listesi",
-				"description": "Şirkete ait kimlik belge kayıtlarını (doğrulama durumlarıyla) listeler. Geçersiz (isDisabled) kayıtlar varsayılan olarak dönmez; isDisabled=true ile sorgulanabilir. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
+				"description": "Şirkete ait kimlik belge kayıtlarını (doğrulama durumlarıyla) listeler. Geçersiz (isDisabled) kayıtlar varsayılan olarak dönmez; isDisabled=true ile sorgulanabilir. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.\n\nModül Bazlı erişimde `sarraf:identity:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -1716,15 +1776,19 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:identity:read"
 			},
 			"post": {
 				"operationId": "createIdentityDocument",
 				"summary": "Kimlik/pasaport belge görseli yükleme",
-				"description": "Bağımsız kimlik veya pasaport belge kaydı oluşturur. Görsel base64 olarak gövdede gelir; belge servisine yüklenir ve kayıt oluşur. Cevapta görsel içerik veya görsel referansı dönmez. E-ticaret Müşteri Tanı Formu akışında bu uç yerine PUT /v1/customers/verifications/{id}/identity-documents/{side} kullanılmalıdır.",
+				"description": "Bağımsız kimlik veya pasaport belge kaydı oluşturur. Görsel base64 olarak gövdede gelir; belge servisine yüklenir ve kayıt oluşur. Cevapta görsel içerik veya görsel referansı dönmez. E-ticaret Müşteri Tanı Formu akışında bu uç yerine PUT /v1/customers/verifications/{id}/identity-documents/{side} kullanılmalıdır.\n\nModül Bazlı erişimde `sarraf:identity:write` iznini seçin.",
 				"tags": ["Customers"],
 				"requestBody": {
 					"required": true,
@@ -1761,6 +1825,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -1777,14 +1844,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:identity:write"
 			}
 		},
 		"/v1/customers/identity-documents/{id}": {
 			"get": {
 				"operationId": "getComplianceIdentityDocument",
 				"summary": "Kimlik belge kaydı detayı",
-				"description": "Tek belge kaydının geniş halini döner: description ve OCR/doğrulama sonucu (data). Görsel içerik veya görsel referansı dönmez.",
+				"description": "Tek belge kaydının geniş halini döner: description ve OCR/doğrulama sonucu (data). Görsel içerik veya görsel referansı dönmez.\n\nModül Bazlı erişimde `sarraf:identity:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -1824,20 +1892,24 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:identity:read"
 			}
 		},
 		"/v1/invoices": {
 			"get": {
 				"operationId": "listInvoices",
 				"summary": "Fatura listesi",
-				"description": "Sistem üzerinden kesilen faturaları sayfalı, filtreli ve sıralı listeler. Kalem satırları (lines) bu uçta dönmez; detay ucundadır. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
+				"description": "Sistem üzerinden kesilen faturaları sayfalı, filtreli ve sıralı listeler. Kalem satırları (lines) bu uçta dönmez; detay ucundadır. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.\n\nModül Bazlı erişimde `sarraf:invoices:read` iznini seçin.",
 				"tags": ["Invoices"],
 				"parameters": [
 					{
@@ -1956,15 +2028,19 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:invoices:read"
 			},
 			"post": {
 				"operationId": "createInvoice",
 				"summary": "Fatura oluşturma ve gönderimi",
-				"description": "Fatura oluşturur ve e-belge servisine gönderir. İki kaynak desteklenir:\n\n- `source: \"bankTransaction\"` — aktif bir banka hesabına bağlı, faturalandırılmamış gelen banka hareketinden. Hesap pasifse önizleme, taslak ve gönderim `409 BANK_ACCOUNT_INACTIVE` ile reddedilir. Panel ile API aynı atomik gönderim sahipliğini kullanır; eşzamanlı ikinci istek `409` alır. Daha önce faturalanmış hareket yalnız firma yöneticisinin panelden verdiği tek kullanımlık yetki sonrasında ve istekte `allowReissue: true` açık onayıyla yeniden gönderilebilir.\n- `source: \"manual\"` — banka hareketine bağlı olmayan serbest fatura. Tutar, şablon ve ödeme bilgisi istekte verilir.\n\nBaşarılı gönderimde **201** döner ve `invoiceId` ile fatura `GET /v1/invoices/{id}` üzerinden okunabilir. `isDraft: true` gönderildiğinde e-belge servisinde yalnız taslak oluşturulur; resmî fatura kesilmez, gönderim kilidi veya yeniden gönderim yetkisi tüketilmez, `invoiceId` ve `totals` boş döner ve yanıt **200**'dür.\n\nMükerrer gönderim koruması kaynak bazlıdır: banka hareketi zaten faturalandırılmışsa, gönderiliyorsa veya kontrol bekliyorsa 409 döner; serbest faturada aynı gün + aynı kimlik + aynı tutar için kesilmiş fatura varsa 409 döner ve `allowDuplicate: true` ile bilinçli olarak aşılabilir. Şablonda fiyatı 0 TL olarak tanımlanan ekstra kalemler, pozitif miktarlı bedelsiz satırlar olarak korunur; fiyatları, KDV tutarları ve satır toplamları 0 olur. Ana kalem, işçilik ve diğer ücretli kalemler ile fatura toplamı pozitif olmalıdır. Negatif veya geçersiz değerler bedelsiz kabul edilmez.",
+				"description": "Fatura oluşturur ve e-belge servisine gönderir. İki kaynak desteklenir:\n\n- `source: \"bankTransaction\"` — aktif bir banka hesabına bağlı, faturalandırılmamış gelen banka hareketinden. Hesap pasifse önizleme, taslak ve gönderim `409 BANK_ACCOUNT_INACTIVE` ile reddedilir. Panel ile API aynı atomik gönderim sahipliğini kullanır; eşzamanlı ikinci istek `409` alır. Daha önce faturalanmış hareket yalnız firma yöneticisinin panelden verdiği tek kullanımlık yetki sonrasında ve istekte `allowReissue: true` açık onayıyla yeniden gönderilebilir.\n- `source: \"manual\"` — banka hareketine bağlı olmayan serbest fatura. Tutar, şablon ve ödeme bilgisi istekte verilir.\n\nBaşarılı gönderimde **201** döner ve `invoiceId` ile fatura `GET /v1/invoices/{id}` üzerinden okunabilir. `isDraft: true` gönderildiğinde e-belge servisinde yalnız taslak oluşturulur; resmî fatura kesilmez, gönderim kilidi veya yeniden gönderim yetkisi tüketilmez, `invoiceId` ve `totals` boş döner ve yanıt **200**'dür.\n\nMükerrer gönderim koruması kaynak bazlıdır: banka hareketi zaten faturalandırılmışsa, gönderiliyorsa veya kontrol bekliyorsa 409 döner; serbest faturada aynı gün + aynı kimlik + aynı tutar için kesilmiş fatura varsa 409 döner ve `allowDuplicate: true` ile bilinçli olarak aşılabilir. Şablonda fiyatı 0 TL olarak tanımlanan ekstra kalemler, pozitif miktarlı bedelsiz satırlar olarak korunur; fiyatları, KDV tutarları ve satır toplamları 0 olur. Ana kalem, işçilik ve diğer ücretli kalemler ile fatura toplamı pozitif olmalıdır. Negatif veya geçersiz değerler bedelsiz kabul edilmez.\n\nModül Bazlı erişimde `sarraf:invoices:write` iznini seçin.",
 				"tags": ["Invoices"],
 				"requestBody": {
 					"required": true,
@@ -2021,6 +2097,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -2057,14 +2136,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:invoices:write"
 			}
 		},
 		"/v1/invoices/{id}": {
 			"get": {
 				"operationId": "getInvoice",
 				"summary": "Fatura detayı",
-				"description": "Tek faturanın geniş kaydını döner: tam müşteri bloğu, fatura kalem satırları (lines) ve tam belge bilgisi (invoiceInfo). Fatura PDF/görsel içeriği bu uçta yoktur.",
+				"description": "Tek faturanın geniş kaydını döner: tam müşteri bloğu, fatura kalem satırları (lines) ve tam belge bilgisi (invoiceInfo). Fatura PDF/görsel içeriği bu uçta yoktur.\n\nModül Bazlı erişimde `sarraf:invoices:read` iznini seçin.",
 				"tags": ["Invoices"],
 				"parameters": [
 					{
@@ -2104,18 +2184,22 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:invoices:read"
 			},
 			"delete": {
 				"operationId": "cancelInvoiceDraft",
 				"summary": "Taslak fatura iptali",
-				"description": "Taslak faturayı iptal eder. **Yalnız taslak iptal edilir; kesilmiş fatura bu uçtan silinemez** ve denendiğinde `409` döner.\n\n`id` iki değerden biri olabilir:\n\n- **Taslak `uuid`** (`POST /v1/invoices` taslak cevabındaki `uuid`) — e-belge servisindeki taslak silinir.\n- **Kayıt kimliği** (serbest fatura taslağının `sourceId` değeri) — gönderilmemiş yerel fatura kaydı silinir.",
+				"description": "Taslak faturayı iptal eder. **Yalnız taslak iptal edilir; kesilmiş fatura bu uçtan silinemez** ve denendiğinde `409` döner.\n\n`id` iki değerden biri olabilir:\n\n- **Taslak `uuid`** (`POST /v1/invoices` taslak cevabındaki `uuid`) — e-belge servisindeki taslak silinir.\n- **Kayıt kimliği** (serbest fatura taslağının `sourceId` değeri) — gönderilmemiş yerel fatura kaydı silinir.\n\nModül Bazlı erişimde `sarraf:invoices:write` iznini seçin.",
 				"tags": ["Invoices"],
 				"parameters": [
 					{
@@ -2154,6 +2238,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -2190,14 +2277,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:invoices:write"
 			}
 		},
 		"/v1/bank-accounts": {
 			"get": {
 				"operationId": "listBankAccounts",
 				"summary": "Banka hesapları ve bakiyeleri",
-				"description": "Şirketin gerçek banka hesaplarını (bank=true; kasa/pos/kredi hariç) bakiye ve son sorgu bilgisiyle listeler. Arşivli hesaplar varsayılan olarak dönmez; archived=true ile sorgulanabilir. updatedAt bakiye/senkron güncellemelerinde de ilerler; incremental senkronizasyon için updatedSince + sort=updatedAt:asc önerilir. Tazelik sinyali ayrıca lastCheckAt alanıdır.",
+				"description": "Şirketin gerçek banka hesaplarını (bank=true; kasa/pos/kredi hariç) bakiye ve son sorgu bilgisiyle listeler. Arşivli hesaplar varsayılan olarak dönmez; archived=true ile sorgulanabilir. updatedAt bakiye/senkron güncellemelerinde de ilerler; incremental senkronizasyon için updatedSince + sort=updatedAt:asc önerilir. Tazelik sinyali ayrıca lastCheckAt alanıdır.\n\nModül Bazlı erişimde `sarraf:accounts:read` iznini seçin.",
 				"tags": ["Bank accounts"],
 				"parameters": [
 					{
@@ -2317,17 +2405,21 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:accounts:read"
 			}
 		},
 		"/v1/bank-accounts/{id}": {
 			"get": {
 				"operationId": "getBankAccount",
 				"summary": "Banka hesabı detayı",
-				"description": "Tek banka hesabının geniş kaydını döner: alt hesaplar (subAccounts), bloke/son ödeme günü (expiryDay) ve komisyon bilgisi dahil. Entegrasyon kimlik bilgileri (integrationsData) hiçbir uçta dönmez.",
+				"description": "Tek banka hesabının geniş kaydını döner: alt hesaplar (subAccounts), bloke/son ödeme günü (expiryDay) ve komisyon bilgisi dahil. Entegrasyon kimlik bilgileri (integrationsData) hiçbir uçta dönmez.\n\nModül Bazlı erişimde `sarraf:accounts:read` iznini seçin.",
 				"tags": ["Bank accounts"],
 				"parameters": [
 					{
@@ -2367,20 +2459,24 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:accounts:read"
 			}
 		},
 		"/v1/customers/sanction-checks": {
 			"get": {
 				"operationId": "listSanctionChecks",
 				"summary": "Yaptırım sorgu geçmişi",
-				"description": "Şirkete ait MASAK/WANTED/PEP sorgu loglarını listeler (en yeni önce, createdAt:desc varsayılanıyla). Sorgu sonucu içeriği (data) bu uçta dönmez; detay ucundadır. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
+				"description": "Şirkete ait MASAK/WANTED/PEP sorgu loglarını listeler (en yeni önce, createdAt:desc varsayılanıyla). Sorgu sonucu içeriği (data) bu uçta dönmez; detay ucundadır. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.\n\nModül Bazlı erişimde `sarraf:sanctions:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -2491,15 +2587,19 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:sanctions:read"
 			},
 			"post": {
 				"operationId": "createSanctionCheck",
 				"summary": "Yaptırım sorgusu tetikleme",
-				"description": "idNo ile MASAK yaptırım listesi sorgusu çalıştırır; nameSurname verilirse ek olarak wanted listesi (TR collation, ad bazlı) sorgulanır. Sonuç log kaydı olarak yazılır (GET /v1/customers/sanction-checks ile geçmişte görünür) ve eşleşme içerikleriyle birlikte 201 döner.",
+				"description": "idNo ile MASAK yaptırım listesi sorgusu çalıştırır; nameSurname verilirse ek olarak wanted listesi (TR collation, ad bazlı) sorgulanır. Sonuç log kaydı olarak yazılır (GET /v1/customers/sanction-checks ile geçmişte görünür) ve eşleşme içerikleriyle birlikte 201 döner.\n\nModül Bazlı erişimde `sarraf:sanctions:write` iznini seçin.",
 				"tags": ["Customers"],
 				"requestBody": {
 					"required": true,
@@ -2537,17 +2637,21 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:sanctions:write"
 			}
 		},
 		"/v1/customers/sanction-checks/{id}": {
 			"get": {
 				"operationId": "getSanctionCheck",
 				"summary": "Yaptırım sorgu kaydı detayı",
-				"description": "Tek sorgu kaydının geniş halini döner: data alanı yaptırım listesi eşleşme içeriğini taşır.",
+				"description": "Tek sorgu kaydının geniş halini döner: data alanı yaptırım listesi eşleşme içeriğini taşır.\n\nModül Bazlı erişimde `sarraf:sanctions:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -2587,20 +2691,24 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:sanctions:read"
 			}
 		},
 		"/v1/bank-queries": {
 			"post": {
 				"operationId": "triggerBankQueries",
 				"summary": "Banka sorgusu tetikleme",
-				"description": "Şirketin entegre banka hesapları için hareket sorgusu tetikler. accountId verilirse tek hesap, verilmezse tüm entegre hesaplar sırayla çalıştırılır. Cron kilit mekanizmasına saygılıdır: o anda işlenen hesap skipped döner. Not: bu uç gerçek banka API çağrıları yapar ve hesap sayısına bağlı olarak uzun sürebilir.",
+				"description": "Şirketin entegre banka hesapları için hareket sorgusu tetikler. accountId verilirse tek hesap, verilmezse tüm entegre hesaplar sırayla çalıştırılır. Cron kilit mekanizmasına saygılıdır: o anda işlenen hesap skipped döner. Not: bu uç gerçek banka API çağrıları yapar ve hesap sayısına bağlı olarak uzun sürebilir.\n\nModül Bazlı erişimde `sarraf:queries:write` iznini seçin.",
 				"tags": ["Bank accounts"],
 				"requestBody": {
 					"required": true,
@@ -2638,20 +2746,24 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:queries:write"
 			}
 		},
 		"/v1/kmts-verifications": {
 			"get": {
 				"operationId": "listKmtsVerifications",
 				"summary": "KMTS sorgu geçmişi",
-				"description": "Şirketin masaüstü, mobil uygulama ve API üzerinden yaptığı KMTS güvenlikli etiket/işaret sorgularını en yeni kayıt önce olacak şekilde listeler. Sonuç, fiziksel ürünün orijinalliği için tek başına garanti değildir.",
+				"description": "Şirketin masaüstü, mobil uygulama ve API üzerinden yaptığı KMTS güvenlikli etiket/işaret sorgularını en yeni kayıt önce olacak şekilde listeler. Sonuç, fiziksel ürünün orijinalliği için tek başına garanti değildir.\n\nModül Bazlı erişimde `sarraf:kmts:read` iznini seçin.",
 				"tags": ["KMTS"],
 				"parameters": [
 					{
@@ -2766,12 +2878,13 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:kmts:read"
 			},
 			"post": {
 				"operationId": "createKmtsVerification",
 				"summary": "KMTS etiketi veya işareti sorgulama",
-				"description": "Etiket/işaret numarasını KMTS servisinde sorgular ve sonucu şirket geçmişine kaydeder. Otomatik tekrar yapılmaz. Aktör başına dakikada 10, şirket toplamında dakikada 60 sorgu sınırı vardır.",
+				"description": "Etiket/işaret numarasını KMTS servisinde sorgular ve sonucu şirket geçmişine kaydeder. Otomatik tekrar yapılmaz. Aktör başına dakikada 10, şirket toplamında dakikada 60 sorgu sınırı vardır.\n\nModül Bazlı erişimde `sarraf:kmts:write` iznini seçin.",
 				"tags": ["KMTS"],
 				"requestBody": {
 					"required": true,
@@ -2827,14 +2940,15 @@
 					"504": {
 						"$ref": "#/components/responses/KmtsUpstreamTimeout"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:kmts:write"
 			}
 		},
 		"/v1/kmts-verifications/{id}": {
 			"get": {
 				"operationId": "getKmtsVerification",
 				"summary": "KMTS sorgu kaydı detayı",
-				"description": "Şirkete ait tek KMTS sorgu kaydının izin verilen ürün ve sonuç alanlarını döner.",
+				"description": "Şirkete ait tek KMTS sorgu kaydının izin verilen ürün ve sonuç alanlarını döner.\n\nModül Bazlı erişimde `sarraf:kmts:read` iznini seçin.",
 				"tags": ["KMTS"],
 				"parameters": [
 					{
@@ -2883,14 +2997,15 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:kmts:read"
 			}
 		},
 		"/v1/customers/events": {
 			"get": {
 				"operationId": "listCustomerEvents",
 				"summary": "Müşteri sicil/şüphe olayları",
-				"description": "Müşterilere ait sicil (şüphe) olay kayıtlarını listeler; varsayılan sıralama eventDate:desc (en yeni önce). Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
+				"description": "Müşterilere ait sicil (şüphe) olay kayıtlarını listeler; varsayılan sıralama eventDate:desc (en yeni önce). Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.\n\nModül Bazlı erişimde `sarraf:history:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -3000,10 +3115,14 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:history:read"
 			}
 		},
 		"/v1/customers/events/{id}": {
@@ -3047,20 +3166,25 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"description": "Modül Bazlı erişimde `sarraf:history:read` iznini seçin.",
+				"x-sarraf-permission": "sarraf:history:read"
 			}
 		},
 		"/v1/customers/histories": {
 			"get": {
 				"operationId": "listCustomerHistories",
 				"summary": "Müşteri değişiklik denetimi listesi",
-				"description": "Müşteri kayıtlarındaki önemli değişikliklerin (update/remove) denetim geçmişi; varsayılan createdAt:desc. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
+				"description": "Müşteri kayıtlarındaki önemli değişikliklerin (update/remove) denetim geçmişi; varsayılan createdAt:desc. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.\n\nModül Bazlı erişimde `sarraf:history:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -3169,17 +3293,21 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:history:read"
 			}
 		},
 		"/v1/customers/histories/{id}": {
 			"get": {
 				"operationId": "getCustomerHistory",
 				"summary": "Müşteri değişiklik kaydı detayı",
-				"description": "Detayda data alanı değişiklik anlık görüntüsünü taşır.",
+				"description": "Detayda data alanı değişiklik anlık görüntüsünü taşır.\n\nModül Bazlı erişimde `sarraf:history:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -3217,20 +3345,24 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:history:read"
 			}
 		},
 		"/v1/customers/check": {
 			"get": {
 				"operationId": "getComplianceCheck",
 				"summary": "Uyum durum sorgusu (kayıt + sicil + doğrulama)",
-				"description": "idNo veya ad soyad ile tek çağrıda uyum durumu döner: müşteri kaydı varsa dar kayıt + recordLevel + sicil olayları; yoksa exists=false. Ayrıca son MASAK sorgusu ve müşteri tanı formu durumu (onaylı/bekleyen) bilgisi döner. Bilinmeyen parametre yoktur; idNo veya nameSurname'den en az biri zorunludur.",
+				"description": "idNo veya ad soyad ile tek çağrıda uyum durumu döner: müşteri kaydı varsa dar kayıt + recordLevel + sicil olayları; yoksa exists=false. Ayrıca son MASAK sorgusu ve müşteri tanı formu durumu (onaylı/bekleyen) bilgisi döner. Bilinmeyen parametre yoktur; idNo veya nameSurname'den en az biri zorunludur.\n\nModül Bazlı erişimde `sarraf:verifications:read` iznini seçin.",
 				"tags": ["Customers"],
 				"parameters": [
 					{
@@ -3277,17 +3409,21 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:verifications:read"
 			}
 		},
 		"/v1/expenses": {
 			"get": {
 				"operationId": "listExpenses",
 				"summary": "Gider pusulası listesi",
-				"description": "Şirkete ait gider/pusula kayıtlarını listeler. formalized=true yalnız resmileşmiş (printStamp olan) kayıtları döner. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.",
+				"description": "Şirkete ait gider/pusula kayıtlarını listeler. formalized=true yalnız resmileşmiş (printStamp olan) kayıtları döner. Bilinmeyen filter alanı 400 VALIDATION_FAILED döner.\n\nModül Bazlı erişimde `sarraf:expenses:read` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -3488,15 +3624,19 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:read"
 			},
 			"post": {
 				"operationId": "createExpense",
 				"summary": "Gider pusulası oluşturma",
-				"description": "Gider pusulası oluşturur. İki kaynak desteklenir:\n\n- `source: \"bankTransaction\"` — aktif bir banka hesabına bağlı, resmileştirilmemiş **giden** banka hareketinden. Hesap pasifse önizleme, taslak ve oluşturma `409 BANK_ACCOUNT_INACTIVE` ile reddedilir. Hareket resmileştirilmiş olarak işaretlenir.\n- `source: \"manual\"` — banka hareketine bağlı olmayan serbest gider pusulası.\n\nVarsayılan olarak pusula **kesinleştirilir**: seri-sıra numarası verilir, yazdırma tarihi yazılır ve stok hareketi oluşur. `isDraft: true` gönderildiğinde kayıt oluşur ama kesinleştirilmez; bu kayıt `DELETE /v1/expenses/{id}` ile iptal edilebilir.\n\nSeri ve sıra numarası verilmezse firma ayarından üretilir ve kullanımda olmadığı doğrulanır.\n\nE-gider aktif firmada yeni kayıt electronic olur ve isDraft:true zorunludur. Aksi halde kayıt ve numara oluşturmadan 422 VERIFICATION_REQUIRED döner. Elektronik kayıt /e-document/prepare → /sms → /confirm ile gönderilir. Eski kayıtların türü değişmez. Yeni Sarraf elektronik belgeleri Customer SMS modunda oluşturulur. Firma bağlantısı doğrulandıktan sonra gerekirse Nilvera SMS sahibi otomatik Customer yapılır. Customer geçişinde aynı bağlantıyı Sarraf dışı firma kullanıyorsa E_DOCUMENT_SMS_SHARED_ACCOUNT ile kayıt oluşturmadan durur.",
+				"description": "Gider pusulası oluşturur. İki kaynak desteklenir:\n\n- `source: \"bankTransaction\"` — aktif bir banka hesabına bağlı, resmileştirilmemiş **giden** banka hareketinden. Hesap pasifse önizleme, taslak ve oluşturma `409 BANK_ACCOUNT_INACTIVE` ile reddedilir. Hareket resmileştirilmiş olarak işaretlenir.\n- `source: \"manual\"` — banka hareketine bağlı olmayan serbest gider pusulası.\n\nVarsayılan olarak pusula **kesinleştirilir**: seri-sıra numarası verilir, yazdırma tarihi yazılır ve stok hareketi oluşur. `isDraft: true` gönderildiğinde kayıt oluşur ama kesinleştirilmez; bu kayıt `DELETE /v1/expenses/{id}` ile iptal edilebilir.\n\nSeri ve sıra numarası verilmezse firma ayarından üretilir ve kullanımda olmadığı doğrulanır.\n\nE-gider aktif firmada yeni kayıt electronic olur ve isDraft:true zorunludur. Aksi halde kayıt ve numara oluşturmadan 422 VERIFICATION_REQUIRED döner. Elektronik kayıt /e-document/prepare → /sms → /confirm ile gönderilir. Eski kayıtların türü değişmez. Yeni Sarraf elektronik belgeleri Customer SMS modunda oluşturulur. Firma bağlantısı doğrulandıktan sonra gerekirse Nilvera SMS sahibi otomatik Customer yapılır. Customer geçişinde aynı bağlantıyı Sarraf dışı firma kullanıyorsa E_DOCUMENT_SMS_SHARED_ACCOUNT ile kayıt oluşturmadan durur.\n\nModül Bazlı erişimde `sarraf:expenses:write` iznini seçin.",
 				"tags": ["Expenses"],
 				"requestBody": {
 					"required": true,
@@ -3534,6 +3674,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -3560,14 +3703,15 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:write"
 			}
 		},
 		"/v1/expenses/{id}": {
 			"get": {
 				"operationId": "getExpense",
 				"summary": "Gider pusulası detayı",
-				"description": "Tek gider kaydının geniş halini döner: kalem satırları (lines), müşteri bilgisi (customerInfo) ve takas fatura numaraları (invoiceNo) dahil.",
+				"description": "Tek gider kaydının geniş halini döner: kalem satırları (lines), müşteri bilgisi (customerInfo) ve takas fatura numaraları (invoiceNo) dahil.\n\nModül Bazlı erişimde `sarraf:expenses:read` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -3605,18 +3749,22 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:read"
 			},
 			"delete": {
 				"operationId": "cancelExpenseDraft",
 				"summary": "Kesinleştirilmemiş gider pusulasının iptali",
-				"description": "Kesinleştirilmemiş (taslak) gider pusulasını siler. **Kesinleştirilmiş pusula bu uçtan silinemez** ve denendiğinde `409` döner. Silme sırasında bağlı giden banka hareketi yeniden işlenebilir duruma döner. Elektronik belgede sağlayıcı taslağı da kaldırılır. Kesin sağlayıcı silme onayı kalıcı kaydedildikten sonra yerel temizlik yarıda kalırsa E_DOCUMENT_DELETE_CLEANUP_REQUIRED döner; aynı DELETE yeniden çağrılarak sağlayıcıya ikinci silme isteği gönderilmeden temizlik tamamlanır. Gönderilen, işlem kilidi olan veya sağlayıcı sonucu belirsiz elektronik belge silinemez.",
+				"description": "Kesinleştirilmemiş (taslak) gider pusulasını siler. **Kesinleştirilmiş pusula bu uçtan silinemez** ve denendiğinde `409` döner. Silme sırasında bağlı giden banka hareketi yeniden işlenebilir duruma döner. Elektronik belgede sağlayıcı taslağı da kaldırılır. Kesin sağlayıcı silme onayı kalıcı kaydedildikten sonra yerel temizlik yarıda kalırsa E_DOCUMENT_DELETE_CLEANUP_REQUIRED döner; aynı DELETE yeniden çağrılarak sağlayıcıya ikinci silme isteği gönderilmeden temizlik tamamlanır. Gönderilen, işlem kilidi olan veya sağlayıcı sonucu belirsiz elektronik belge silinemez.\n\nModül Bazlı erişimde `sarraf:expenses:write` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -3655,6 +3803,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -3671,14 +3822,15 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:write"
 			}
 		},
 		"/v1/invoices/templates": {
 			"get": {
 				"operationId": "listInvoiceTemplates",
 				"summary": "Fatura kalem şablonları",
-				"description": "Fatura kesiminde kullanılabilecek kalem şablonlarının listesi. Dönen `key` değeri, fatura oluşturma uçlarındaki `templateKey` alanında kullanılır. Şablonun iç hesap parametreleri (oran, işçilik, maliyet, ek kalemler) dışarı verilmez. `exchange` alanı, şablonun mal türü için güncel liste fiyatıdır.",
+				"description": "Fatura kesiminde kullanılabilecek kalem şablonlarının listesi. Dönen `key` değeri, fatura oluşturma uçlarındaki `templateKey` alanında kullanılır. Şablonun iç hesap parametreleri (oran, işçilik, maliyet, ek kalemler) dışarı verilmez. `exchange` alanı, şablonun mal türü için güncel liste fiyatıdır.\n\nModül Bazlı erişimde `sarraf:invoices:read` iznini seçin.",
 				"tags": ["Invoices"],
 				"parameters": [
 					{
@@ -3761,17 +3913,21 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:invoices:read"
 			}
 		},
 		"/v1/invoices/preview": {
 			"post": {
 				"operationId": "previewInvoice",
 				"summary": "Fatura ön hesaplama",
-				"description": "Fatura kesilmeden önce kalemleri, fatura türünü ve toplamları hesaplar. **Hiçbir yan etkisi yoktur:** e-belge servisine gönderim yapılmaz, veritabanına kayıt yazılmaz. `source: \"bankTransaction\"` kullanıldığında hareketin bağlı olduğu banka hesabı aktif olmalıdır; pasif hesap `409 BANK_ACCOUNT_INACTIVE` döndürür. Gövde, `POST /v1/invoices` ile aynıdır; yalnız `isDraft`, `allowDuplicate` ve `allowReissue` alanları kullanılamaz. Dönen `lines` ve `totals`, fatura kesildiğinde `GET /v1/invoices/{id}` içinde görünecek değerlerle aynı hesaba dayanır. Şablonda fiyatı 0 TL olarak tanımlanan ekstra kalemler, pozitif miktarlı bedelsiz satırlar olarak korunur; fiyatları, KDV tutarları ve satır toplamları 0 olur. Ana kalem, işçilik ve diğer ücretli kalemler ile fatura toplamı pozitif olmalıdır. Negatif veya geçersiz değerler bedelsiz kabul edilmez.",
+				"description": "Fatura kesilmeden önce kalemleri, fatura türünü ve toplamları hesaplar. **Hiçbir yan etkisi yoktur:** e-belge servisine gönderim yapılmaz, veritabanına kayıt yazılmaz. `source: \"bankTransaction\"` kullanıldığında hareketin bağlı olduğu banka hesabı aktif olmalıdır; pasif hesap `409 BANK_ACCOUNT_INACTIVE` döndürür. Gövde, `POST /v1/invoices` ile aynıdır; yalnız `isDraft`, `allowDuplicate` ve `allowReissue` alanları kullanılamaz. Dönen `lines` ve `totals`, fatura kesildiğinde `GET /v1/invoices/{id}` içinde görünecek değerlerle aynı hesaba dayanır. Şablonda fiyatı 0 TL olarak tanımlanan ekstra kalemler, pozitif miktarlı bedelsiz satırlar olarak korunur; fiyatları, KDV tutarları ve satır toplamları 0 olur. Ana kalem, işçilik ve diğer ücretli kalemler ile fatura toplamı pozitif olmalıdır. Negatif veya geçersiz değerler bedelsiz kabul edilmez.\n\nModül Bazlı erişimde `sarraf:invoices:read` iznini seçin.",
 				"tags": ["Invoices"],
 				"requestBody": {
 					"required": true,
@@ -3809,6 +3965,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -3835,14 +3994,15 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:invoices:read"
 			}
 		},
 		"/v1/expenses/templates": {
 			"get": {
 				"operationId": "listExpenseTemplates",
 				"summary": "Gider pusulası kalem şablonları",
-				"description": "Gider pusulasında kullanılabilecek kalem şablonları. Dönen `key` değeri, gider pusulası uçlarındaki `templateKey` alanında kullanılır. `isDefault`, firmanın gider pusulası ayarındaki varsayılan şablonu gösterir. Şablonun iç hesap parametreleri dışarı verilmez.",
+				"description": "Gider pusulasında kullanılabilecek kalem şablonları. Dönen `key` değeri, gider pusulası uçlarındaki `templateKey` alanında kullanılır. `isDefault`, firmanın gider pusulası ayarındaki varsayılan şablonu gösterir. Şablonun iç hesap parametreleri dışarı verilmez.\n\nModül Bazlı erişimde `sarraf:expenses:read` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -3925,17 +4085,21 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:read"
 			}
 		},
 		"/v1/expenses/preview": {
 			"post": {
 				"operationId": "previewExpense",
 				"summary": "Gider pusulası ön hesaplama",
-				"description": "Gider pusulası oluşturulmadan önce kalemi (miktar, birim fiyat, mahiyet) ve müşteri bilgisini hesaplar. **Hiçbir yan etkisi yoktur:** kayıt oluşmaz, seri-sıra numarası tüketilmez. `source: \"bankTransaction\"` kullanıldığında hareketin bağlı olduğu banka hesabı aktif olmalıdır; pasif hesap `409 BANK_ACCOUNT_INACTIVE` döndürür. Gövde `POST /v1/expenses` ile aynıdır; yalnız `isDraft` ve `allowDuplicate` kullanılamaz.",
+				"description": "Gider pusulası oluşturulmadan önce kalemi (miktar, birim fiyat, mahiyet) ve müşteri bilgisini hesaplar. **Hiçbir yan etkisi yoktur:** kayıt oluşmaz, seri-sıra numarası tüketilmez. `source: \"bankTransaction\"` kullanıldığında hareketin bağlı olduğu banka hesabı aktif olmalıdır; pasif hesap `409 BANK_ACCOUNT_INACTIVE` döndürür. Gövde `POST /v1/expenses` ile aynıdır; yalnız `isDraft` ve `allowDuplicate` kullanılamaz.\n\nModül Bazlı erişimde `sarraf:expenses:read` iznini seçin.",
 				"tags": ["Expenses"],
 				"requestBody": {
 					"required": true,
@@ -3973,6 +4137,9 @@
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
+					"403": {
+						"$ref": "#/components/responses/Forbidden"
+					},
 					"404": {
 						"$ref": "#/components/responses/NotFound"
 					},
@@ -3999,14 +4166,15 @@
 					"500": {
 						"$ref": "#/components/responses/InternalError"
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:read"
 			}
 		},
 		"/v1/expenses/{id}/e-document/prepare": {
 			"post": {
 				"operationId": "prepareExpenseEDocument",
 				"summary": "Elektronik taslağı hazırlayın",
-				"description": "Yerel elektronik taslağı hazırlar. Gerçek satıcı kimliği, ad/adres/telefon ve kalemler doğrulanır. Türkiye cep telefonu 05xxxxxxxxx (11 hane) biçimine çevrilir. İçerik ve telefon kilitlenir; PDF önizlemesi file ucundan alınır. Eksik alanlar details içindeki field/rule, sağlayıcı retleri maskelenmiş code/message ile döner. Henüz hazırlanmamış eski yerel taslak Customer moduna hazırlanır; UUID korunur. Önceden Integrator modunda hazırlanmış içerik dönüştürülmez. SMS sahibinin otomatik Customer olarak hazırlanması autoVerify seçimine bağlı değildir.",
+				"description": "Yerel elektronik taslağı hazırlar. Gerçek satıcı kimliği, ad/adres/telefon ve kalemler doğrulanır. Türkiye cep telefonu 05xxxxxxxxx (11 hane) biçimine çevrilir. İçerik ve telefon kilitlenir; PDF önizlemesi file ucundan alınır. Eksik alanlar details içindeki field/rule, sağlayıcı retleri maskelenmiş code/message ile döner. Henüz hazırlanmamış eski yerel taslak Customer moduna hazırlanır; UUID korunur. Önceden Integrator modunda hazırlanmış içerik dönüştürülmez. SMS sahibinin otomatik Customer olarak hazırlanması autoVerify seçimine bağlı değildir.\n\nModül Bazlı erişimde `sarraf:expenses:write` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -4095,14 +4263,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:write"
 			}
 		},
 		"/v1/expenses/{id}/e-document/sms": {
 			"post": {
 				"operationId": "sendExpenseVerificationSms",
 				"summary": "SMS gönderin",
-				"description": "Hazırlanan belgenin sabit UUID ve 05xxxxxxxxx telefonunu kullanır. Sarraf her zaman Customer SMS akışını kullanır: altı rakamlı kodu üretir, kendi SMS hizmetiyle gönderir ve girişimi smsHistory içinde saklar. autoVerify=false olduğunda da SMS sahibi Customer kalır. Kod 180 saniye geçerlidir. smsRetryAt dolmadan ikinci SMS gönderilmez. Yalnız kesin gönderim kabulü smsSentAt ve verification_pending oluşturur. Belirsiz SMS sonrası taslağın bulunması gönderim kanıtı değildir; yeni SMS yalnız açık istemci çağrısıyla gönderilir. Hazırlanmış eski Integrator taslağı sessizce dönüştürülmez.",
+				"description": "Hazırlanan belgenin sabit UUID ve 05xxxxxxxxx telefonunu kullanır. Sarraf her zaman Customer SMS akışını kullanır: altı rakamlı kodu üretir, kendi SMS hizmetiyle gönderir ve girişimi smsHistory içinde saklar. autoVerify=false olduğunda da SMS sahibi Customer kalır. Kod 180 saniye geçerlidir. smsRetryAt dolmadan ikinci SMS gönderilmez. Yalnız kesin gönderim kabulü smsSentAt ve verification_pending oluşturur. Belirsiz SMS sonrası taslağın bulunması gönderim kanıtı değildir; yeni SMS yalnız açık istemci çağrısıyla gönderilir. Hazırlanmış eski Integrator taslağı sessizce dönüştürülmez.\n\nModül Bazlı erişimde `sarraf:expenses:write` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -4191,14 +4360,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:write"
 			}
 		},
 		"/v1/expenses/{id}/e-document/confirm": {
 			"post": {
 				"operationId": "confirmExpenseEDocument",
 				"summary": "Kodla onaylayıp gönderin",
-				"description": "Tam 6 rakamlık code ile belgeyi gönderir. Yalnız kayıtlı smsOwner=Customer ve autoVerify=true ise code gönderilmez; sunucu geçerli kodu kullanır. Customer modunda kod 180 saniye geçerlidir ve en fazla beş hatalı deneme kabul edilir. Otomatik kod iletimi veya varsayılan telefon kullanımı recipientVerified=true oluşturmaz. Geçerli UUID ve resmi numara kabul edildikten sonra stok ve banka bağlantıları kesinleştirilir. Kabul, sağlayıcı/GİB durumundan ayrıdır. Belirsiz onay tekrarlanmaz; aynı UUID için status kullanılır.",
+				"description": "Tam 6 rakamlık code ile belgeyi gönderir. Yalnız kayıtlı smsOwner=Customer ve autoVerify=true ise code gönderilmez; sunucu geçerli kodu kullanır. Customer modunda kod 180 saniye geçerlidir ve en fazla beş hatalı deneme kabul edilir. Otomatik kod iletimi veya varsayılan telefon kullanımı recipientVerified=true oluşturmaz. Geçerli UUID ve resmi numara kabul edildikten sonra stok ve banka bağlantıları kesinleştirilir. Kabul, sağlayıcı/GİB durumundan ayrıdır. Belirsiz onay tekrarlanmaz; aynı UUID için status kullanılır.\n\nModül Bazlı erişimde `sarraf:expenses:write` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -4287,14 +4457,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:write"
 			}
 		},
 		"/v1/expenses/{id}/e-document/status": {
 			"get": {
 				"operationId": "getExpenseEDocumentStatus",
 				"summary": "Durumu yenileyin",
-				"description": "Aynı UUID sorgulanır. Kabul sonrası kesilen yerel kesinleştirme, ikinci stok veya belge oluşmadan tamamlanır. Timeout/404 gönderimin reddedildiğini kanıtlamaz; review_required sonuç netleşene kadar korunur. Eşleşen taslak belirsiz SMS'in gönderildiğini kanıtlamaz: prepared ve E_DOCUMENT_SMS_RESULT_UNKNOWN döner, smsSentAt oluşturulmaz. Silme onayı kaydedilmiş kayıt için E_DOCUMENT_DELETE_CLEANUP_REQUIRED gösterilir; status silme yapmaz, yetkili DELETE çağrısı yerel temizliği sürdürür.",
+				"description": "Aynı UUID sorgulanır. Kabul sonrası kesilen yerel kesinleştirme, ikinci stok veya belge oluşmadan tamamlanır. Timeout/404 gönderimin reddedildiğini kanıtlamaz; review_required sonuç netleşene kadar korunur. Eşleşen taslak belirsiz SMS'in gönderildiğini kanıtlamaz: prepared ve E_DOCUMENT_SMS_RESULT_UNKNOWN döner, smsSentAt oluşturulmaz. Silme onayı kaydedilmiş kayıt için E_DOCUMENT_DELETE_CLEANUP_REQUIRED gösterilir; status silme yapmaz, yetkili DELETE çağrısı yerel temizliği sürdürür.\n\nModül Bazlı erişimde `sarraf:expenses:write` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -4373,14 +4544,15 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:write"
 			}
 		},
 		"/v1/expenses/{id}/e-document/file": {
 			"get": {
 				"operationId": "getExpenseEDocumentFile",
 				"summary": "PDF veya XML alın",
-				"description": "Yetkili firma kapsamında hazırlanmış taslağın veya gönderilen belgenin dosyasını alır. Elektronik belge şirket ayarı kapatılsa da türünü ve ortamını korur.",
+				"description": "Yetkili firma kapsamında hazırlanmış taslağın veya gönderilen belgenin dosyasını alır. Elektronik belge şirket ayarı kapatılsa da türünü ve ortamını korur.\n\nModül Bazlı erişimde `sarraf:expenses:read` iznini seçin.",
 				"tags": ["Expenses"],
 				"parameters": [
 					{
@@ -4483,7 +4655,8 @@
 							}
 						}
 					}
-				}
+				},
+				"x-sarraf-permission": "sarraf:expenses:read"
 			}
 		}
 	},
@@ -4492,7 +4665,7 @@
 			"BasicAuth": {
 				"type": "http",
 				"scheme": "basic",
-				"description": "Kullanıcı adı apiUserId, parola secretKey. Authorization: Basic base64(apiUserId:secretKey)"
+				"description": "HTTP Basic için kullanıcı adı apiUserId, parola secretKey değeridir. Admin firmanın tüm v1 işlemlerini kapsar. Modül Bazlı erişimde her işlemin x-sarraf-permission alanındaki izni seçin. Firma, paket ve IP koşulları geçerlidir."
 			}
 		},
 		"schemas": {
@@ -5131,6 +5304,7 @@
 							"VALIDATION_FAILED",
 							"AUTH_INVALID_CREDENTIALS",
 							"AUTH_FORBIDDEN",
+							"API_SCOPE_FORBIDDEN",
 							"RESOURCE_NOT_FOUND",
 							"BANK_ACCOUNT_INACTIVE",
 							"CONFLICT",
@@ -9239,7 +9413,7 @@
 				}
 			},
 			"Forbidden": {
-				"description": "Bu kaynak şirket için etkin değil veya işlem yetkisi bulunmuyor.",
+				"description": "API_SCOPE_FORBIDDEN için işlemin SarrafPro modül iznini kontrol edin. AUTH_FORBIDDEN için firma erişimini, etkin hizmeti ve IP kısıtını kontrol edin.",
 				"content": {
 					"application/json": {
 						"schema": {

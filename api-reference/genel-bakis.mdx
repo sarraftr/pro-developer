@@ -3,7 +3,7 @@ title: "Genel Bakış"
 description: "SarrafPro Dış API v1'in tüm uçlarında geçerli ortak sözleşme: kimlik doğrulama, cevap zarfı, hata kodları, sayfalama ve filtreleme"
 ---
 
-SarrafPro Dış API v1, `/v1` öneki altında yayınlanan tüm uçlar için **tek ve donmuş bir sözleşme** kullanır. Bu sayfadaki kurallar her uçta aynen geçerlidir; kaynak sayfalarında yalnızca kaynağa özel alanlar anlatılır.
+Bu sayfadaki istek ve yanıt kuralları `/v1` işlemleri için geçerlidir. Muhasip işlemleri için [Muhasip API](/api-reference/muhasip) rehberini kullanın.
 
 ## Ortamlar
 
@@ -29,6 +29,41 @@ curl 'https://api.sarraf.pro/v1/customers?pageSize=1' \
 <Warning>
   Anahtar kaydı `status: true` ve **geçerlilik tarihi gelecekte** olmalıdır; aksi halde API `401` döner. Şirketiniz `Free` paketteyse veya pasifleştirildiyse de istek reddedilir.
 </Warning>
+
+## API hesabı ve yetkileri
+
+**Sistem Ayarları → API Hesabı** bölümünde ilk hesabı oluşturun. Mevcut bir hesapta **API Hesapları** listesini açın. Hesap adından erişim süresini ve IP adreslerini, **Yetki** sütunundan işlem izinlerini düzenleyin. Hesabı sildiğinizde bu anahtarı kullanan tüm bağlantıların erişimi kesilir.
+
+**Admin** firmanın erişebildiği SarrafPro ve Muhasip işlemlerini kapsar. Mevcut Admin anahtarınızı yenilemeniz gerekmez. Firma, paket, hizmet ve IP koşulları geçerlidir.
+
+**Modül Bazlı** hesaplarda SarrafPro ve Muhasip bölümlerini ayrı ayrı açın. Her grupta Okuma ve Yazma sütunlarını toplu veya modül bazında seçebilirsiniz. Yalnız seçilen izinler geçerlidir. Bir ürünün tüm kutularını boş bırakırsanız bu ürün için erişim açılmaz.
+
+### SarrafPro izinleri
+
+| Kaynak | Okuma | Yazma |
+| --- | --- | --- |
+| Müşteriler | `sarraf:customers:read` | `sarraf:customers:write` |
+| Müşteri doğrulama | `sarraf:verifications:read` | `sarraf:verifications:write` |
+| Kimlik belgeleri | `sarraf:identity:read` | `sarraf:identity:write` |
+| Yaptırım kontrolleri | `sarraf:sanctions:read` | `sarraf:sanctions:write` |
+| Olaylar ve geçmiş | `sarraf:history:read` | Yok |
+| Banka hesapları | `sarraf:accounts:read` | Yok |
+| Banka hareketleri | `sarraf:transactions:read` | `sarraf:transactions:write` |
+| Banka sorguları | Yok | `sarraf:queries:write` |
+| Ekstre aktarımı | Yok | `sarraf:extracts:write` |
+| Faturalar | `sarraf:invoices:read` | `sarraf:invoices:write` |
+| Gider pusulaları | `sarraf:expenses:read` | `sarraf:expenses:write` |
+| KMTS doğrulama | `sarraf:kmts:read` | `sarraf:kmts:write` |
+
+Her `/v1` işleminin iznini [OpenAPI dosyasındaki](/api-reference/openapi.json) `x-sarraf-permission` alanından okuyabilirsiniz. İzni belirlerken işlemin etkisini dikkate alın. Örneğin `POST /v1/invoices/preview` okuma izni kullanır. `GET /v1/expenses/{id}/e-document/status`, belge kabul edildiğinde stok veya banka kaydını tamamlayabildiği için yazma izni gerektirir.
+
+[Çalışma adresi ve Muhasip izinleri](/api-reference/muhasip) sayfasında `/muhasip` işlemlerini inceleyin. Bu işlemler kendi yanıt biçimini kullanır.
+
+### IP kısıtı ve loglar
+
+**İzin Verilen IP Adresleri** alanından entegrasyon sunucunuzun çıkış adresini ekleyin. Tekil IPv4 ve IPv6 adresleri kullanın. Liste boşsa IP kısıtı uygulanmaz. Son adresi kaldırıp kaydettiğinizde bu kısıt kalkar.
+
+Kullanım grafiklerinde 7, 30 veya 120 günlük dönemi seçin. İstek sayısı, başarı oranı, ortalama yanıt süresi, IP ve uç sıralamaları birlikte güncellenir. **Loglar** üzerinden son 7 günün en yeni 10.000 kaydına ulaşabilirsiniz. İstek ve yanıt ayrıntılarını açmak için satırı seçin. Hassas alanlar gizlenir. Günlük özetler 120 gün saklanır ve gövde içermez.
 
 ## Cevap zarfı
 
@@ -83,7 +118,8 @@ curl 'https://api.sarraf.pro/v1/customers?pageSize=1' \
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | Parametre, filtre veya gövde doğrulaması başarısız. `details` dizisi hangi alanın neden reddedildiğini söyler. |
 | 401 | `AUTH_INVALID_CREDENTIALS` | Authorization başlığı eksik/yanlış, anahtar pasif veya süresi dolmuş, şirket geçersiz. |
-| 403 | `AUTH_FORBIDDEN` | Anahtar geçerli ancak bu kaynağa yetkisi yok. |
+| 403 | `API_SCOPE_FORBIDDEN` | İşlemin SarrafPro bölümündeki okuma veya yazma iznini kontrol edin. |
+| 403 | `AUTH_FORBIDDEN` | Firma erişimini, ilgili hizmetin etkinliğini ve IP kısıtını kontrol edin. |
 | 404 | `RESOURCE_NOT_FOUND` | Kayıt veya uç bulunamadı. |
 | 409 | `BANK_ACCOUNT_INACTIVE` | Belgeye kaynak gösterilen banka hareketinin hesabı pasif, bulunamıyor veya şirkete ait değil. Hesabı aktifleştirmeden hareketi önizleyemez, taslaklaştıramaz veya işleyemezsiniz. |
 | 409 | `CONFLICT` | Çakışma — çift kayıt, işlenmiş veya başka bir istekçe sahiplenilmiş banka hareketi, eksik yeniden gönderim yetkisi ya da kesinleşmiş belgeyi değiştirme denemesi. `details[0].rule` nedeni belirtir. |

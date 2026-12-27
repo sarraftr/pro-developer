@@ -104,7 +104,14 @@
               "GET /v1/customers/events",
               "GET /v1/customers/events/{id}",
               "GET /v1/customers/histories",
-              "GET /v1/customers/histories/{id}"
+              "GET /v1/customers/histories/{id}",
+              "GET /v1/customers/verifications/theme",
+              "PATCH /v1/customers/verifications/{id}",
+              "DELETE /v1/customers/verifications/{id}",
+              "PUT /v1/customers/verifications/{id}/identity-documents/{side}",
+              "GET /v1/customers/verifications/{id}/pdf",
+              "GET /v1/customers/verifications/{id}/signed-pdf",
+              "PUT /v1/customers/verifications/{id}/signed-pdf"
             ]
           },
           {
@@ -139,7 +146,12 @@
               "GET /v1/expenses/{id}",
               "DELETE /v1/expenses/{id}",
               "GET /v1/expenses/templates",
-              "POST /v1/expenses/preview"
+              "POST /v1/expenses/preview",
+              "POST /v1/expenses/{id}/e-document/prepare",
+              "POST /v1/expenses/{id}/e-document/sms",
+              "POST /v1/expenses/{id}/e-document/confirm",
+              "GET /v1/expenses/{id}/e-document/status",
+              "GET /v1/expenses/{id}/e-document/file"
             ]
           },
           {
@@ -149,6 +161,262 @@
               "GET /v1/kmts-verifications",
               "POST /v1/kmts-verifications",
               "GET /v1/kmts-verifications/{id}"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Muhasip API",
+        "groups": [
+          {
+            "group": "Başlangıç",
+            "pages": [
+              "api-reference/muhasip"
+            ]
+          },
+          {
+            "group": "Servis ve uygulamalar",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps",
+              "GET /muhasip/health"
+            ]
+          },
+          {
+            "group": "İşlem takibi",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps/operations/{operationId}"
+            ]
+          },
+          {
+            "group": "Muhasebe seçenekleri",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/accounting/options"
+            ]
+          },
+          {
+            "group": "Cari hesaplar",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/accounting/contacts",
+              "POST /muhasip/accounting/contacts",
+              "GET /muhasip/accounting/contacts/{id}",
+              "PATCH /muhasip/accounting/contacts/{id}",
+              "DELETE /muhasip/accounting/contacts/{id}",
+              "POST /muhasip/accounting/contacts/{id}/archive",
+              "POST /muhasip/accounting/contacts/{id}/restore",
+              "GET /muhasip/accounting/contacts/{id}/balance",
+              "GET /muhasip/accounting/contacts/{id}/statement"
+            ]
+          },
+          {
+            "group": "Kasa",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/accounting/cash-accounts",
+              "POST /muhasip/accounting/cash-accounts",
+              "GET /muhasip/accounting/cash-accounts/{id}",
+              "PATCH /muhasip/accounting/cash-accounts/{id}",
+              "DELETE /muhasip/accounting/cash-accounts/{id}",
+              "POST /muhasip/accounting/cash-accounts/{id}/archive",
+              "POST /muhasip/accounting/cash-accounts/{id}/restore",
+              "GET /muhasip/accounting/cash-accounts/{id}/balance",
+              "GET /muhasip/accounting/cash-accounts/{id}/statement",
+              "POST /muhasip/accounting/cash-accounts/{id}/opening-balance",
+              "POST /muhasip/accounting/cash-accounts/{id}/opening-balance/cancel",
+              "POST /muhasip/accounting/cash-accounts/transfers",
+              "GET /muhasip/accounting/cash-accounts/transfers/{id}",
+              "POST /muhasip/accounting/cash-accounts/transfers/{id}/cancel"
+            ]
+          },
+          {
+            "group": "Alış ve satış",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/accounting/invoices",
+              "POST /muhasip/accounting/invoices/calculate",
+              "POST /muhasip/accounting/invoices",
+              "GET /muhasip/accounting/invoices/{id}",
+              "PUT /muhasip/accounting/invoices/{id}",
+              "POST /muhasip/accounting/invoices/{id}/cancel"
+            ]
+          },
+          {
+            "group": "Tahsilat ve ödeme",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/accounting/payments",
+              "POST /muhasip/accounting/payments",
+              "GET /muhasip/accounting/payments/{id}",
+              "PATCH /muhasip/accounting/payments/{id}",
+              "PUT /muhasip/accounting/payments/{id}/allocations",
+              "POST /muhasip/accounting/payments/{id}/cancel"
+            ]
+          },
+          {
+            "group": "E-Fatura ve E-Arşiv",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "POST /muhasip/apps/invoice/api",
+              "DELETE /muhasip/apps/invoice/cancel/{UUID}",
+              "GET /muhasip/apps/invoice/check/{UUID}",
+              "POST /muhasip/apps/invoice/connect",
+              "GET /muhasip/apps/invoice/credit",
+              "POST /muhasip/apps/invoice/disconnect",
+              "GET /muhasip/apps/invoice/info",
+              "GET /muhasip/apps/invoice/settings",
+              "PUT /muhasip/apps/invoice/settings",
+              "GET /muhasip/apps/invoice/sync",
+              "POST /muhasip/apps/invoice/sync",
+              "GET /muhasip/apps/invoice/taxId/{taxId}"
+            ]
+          },
+          {
+            "group": "GİB E-Arşiv",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "POST /muhasip/apps/earsiv",
+              "DELETE /muhasip/apps/earsiv",
+              "PATCH /muhasip/apps/earsiv",
+              "GET /muhasip/apps/earsiv/detail",
+              "POST /muhasip/apps/earsiv/detail",
+              "GET /muhasip/apps/earsiv/getUserData"
+            ]
+          },
+          {
+            "group": "E-Banka",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps/bank",
+              "POST /muhasip/apps/bank",
+              "PUT /muhasip/apps/bank/automation/{id}",
+              "GET /muhasip/apps/bank/check/{id}",
+              "GET /muhasip/apps/bank/select",
+              "PATCH /muhasip/apps/bank/transaction",
+              "GET /muhasip/apps/bank/transaction/{id}",
+              "PATCH /muhasip/apps/bank/transaction/{id}/approval",
+              "PUT /muhasip/apps/bank/transaction/{id}/comment",
+              "GET /muhasip/apps/bank/transaction/{id}/estimate",
+              "GET /muhasip/apps/bank/transactions"
+            ]
+          },
+          {
+            "group": "POS",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps/pos",
+              "PUT /muhasip/apps/pos",
+              "POST /muhasip/apps/pos",
+              "GET /muhasip/apps/pos/default",
+              "GET /muhasip/apps/pos/installments",
+              "POST /muhasip/apps/pos/link",
+              "GET /muhasip/apps/pos/transactions",
+              "GET /muhasip/apps/pos/transactions/{id}",
+              "DELETE /muhasip/apps/pos/transactions/{id}",
+              "PATCH /muhasip/apps/pos/transactions/{id}",
+              "PUT /muhasip/apps/pos/{id}",
+              "DELETE /muhasip/apps/pos/{id}"
+            ]
+          },
+          {
+            "group": "E-Pos",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps/bankpos/capabilities",
+              "GET /muhasip/apps/bankpos/providers",
+              "GET /muhasip/apps/bankpos/account-options",
+              "GET /muhasip/apps/bankpos/accounts",
+              "POST /muhasip/apps/bankpos/accounts",
+              "GET /muhasip/apps/bankpos/accounts/{accountId}",
+              "PATCH /muhasip/apps/bankpos/accounts/{accountId}",
+              "DELETE /muhasip/apps/bankpos/accounts/{accountId}",
+              "POST /muhasip/apps/bankpos/accounts/{accountId}/credentials",
+              "POST /muhasip/apps/bankpos/accounts/{accountId}/check",
+              "GET /muhasip/apps/bankpos/accounts/{accountId}/installment-rates",
+              "GET /muhasip/apps/bankpos/preferences",
+              "PATCH /muhasip/apps/bankpos/preferences",
+              "GET /muhasip/apps/bankpos/payments",
+              "POST /muhasip/apps/bankpos/payments",
+              "GET /muhasip/apps/bankpos/payments/{paymentId}",
+              "POST /muhasip/apps/bankpos/payments/{paymentId}/query",
+              "POST /muhasip/apps/bankpos/payments/{paymentId}/returns"
+            ]
+          },
+          {
+            "group": "Pazaryeri",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps/marketplace",
+              "POST /muhasip/apps/marketplace",
+              "GET /muhasip/apps/marketplace/order",
+              "GET /muhasip/apps/marketplace/order/{id}",
+              "PUT /muhasip/apps/marketplace/order/{id}",
+              "DELETE /muhasip/apps/marketplace/order/{id}",
+              "PATCH /muhasip/apps/marketplace/order/{id}",
+              "PUT /muhasip/apps/marketplace/{id}",
+              "DELETE /muhasip/apps/marketplace/{id}",
+              "GET /muhasip/apps/marketplace/{id}/summary"
+            ]
+          },
+          {
+            "group": "Online İşlemler",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps/oim",
+              "POST /muhasip/apps/oim",
+              "GET /muhasip/apps/oim/domain"
+            ]
+          },
+          {
+            "group": "Görevler",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps/todo/labels",
+              "POST /muhasip/apps/todo/labels",
+              "PATCH /muhasip/apps/todo/labels/{id}",
+              "DELETE /muhasip/apps/todo/labels/{id}",
+              "GET /muhasip/apps/todo/projects",
+              "POST /muhasip/apps/todo/projects",
+              "GET /muhasip/apps/todo/projects/{id}",
+              "PATCH /muhasip/apps/todo/projects/{id}",
+              "DELETE /muhasip/apps/todo/projects/{id}",
+              "GET /muhasip/apps/todo/statuses",
+              "POST /muhasip/apps/todo/statuses",
+              "PATCH /muhasip/apps/todo/statuses/{id}",
+              "DELETE /muhasip/apps/todo/statuses/{id}",
+              "GET /muhasip/apps/todo/tasks",
+              "POST /muhasip/apps/todo/tasks",
+              "GET /muhasip/apps/todo/tasks/{id}",
+              "PATCH /muhasip/apps/todo/tasks/{id}",
+              "DELETE /muhasip/apps/todo/tasks/{id}"
+            ]
+          },
+          {
+            "group": "Ajanda",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "POST /muhasip/apps/agenda",
+              "GET /muhasip/apps/agenda",
+              "GET /muhasip/apps/agenda/labels",
+              "PATCH /muhasip/apps/agenda/labels",
+              "DELETE /muhasip/apps/agenda/labels/{id}",
+              "GET /muhasip/apps/agenda/{id}",
+              "PATCH /muhasip/apps/agenda/{id}",
+              "DELETE /muhasip/apps/agenda/{id}"
+            ]
+          },
+          {
+            "group": "Takvim",
+            "openapi": "api-reference/muhasip-openapi.json",
+            "pages": [
+              "GET /muhasip/apps/calendar",
+              "POST /muhasip/apps/calendar",
+              "GET /muhasip/apps/calendar/google",
+              "PUT /muhasip/apps/calendar/{id}",
+              "DELETE /muhasip/apps/calendar/{id}",
+              "GET /muhasip/apps/calendar/{id}"
             ]
           }
         ]
@@ -212,7 +480,7 @@
   "fonts": {
     "family": "Plus Jakarta Sans"
   },
-  "description": "SarrafPro Dış API (v1) geliştirici dokümantasyonu — cari hesaplar, uyum, banka hareketleri, fatura, gider pusulası ve KMTS uçları.",
+  "description": "SarrafPro v1 ve Muhasip API için kimlik doğrulama, modül izinleri, istek örnekleri ve işlem referansları.",
   "api": {
     "playground": {
       "display": "interactive"
